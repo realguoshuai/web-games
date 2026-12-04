@@ -335,6 +335,10 @@
     --card-accent: #a55eea;
     --card-glow: rgba(165, 94, 234, 0.25);
   }
+  .sub-card.c-greyzone {
+    --card-accent: #6aa9ff;
+    --card-glow: rgba(106, 169, 255, 0.25);
+  }
 
   .sub-icon-box {
     width: 52px;
@@ -583,6 +587,28 @@
         </p>
         <span class="sub-action">
           开辟洞府
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </span>
+      </a>
+
+      <!-- 灰区战术 -->
+      <a class="game-card sub-card c-greyzone" id="card-greyzone" href="grey-zone-tactics/">
+        <div class="sub-icon-box">
+          <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
+            <!-- 战术网格 + 掩体 + 准星 -->
+            <rect x="5" y="5" width="22" height="22" rx="2" fill="rgba(106,169,255,0.12)" stroke="#6aa9ff" stroke-width="1.4"/>
+            <path d="M5 12.3H27M5 19.6H27M12.3 5V27M19.6 5V27" stroke="#6aa9ff" stroke-opacity="0.45" stroke-width="1"/>
+            <rect x="13" y="13" width="6" height="6" rx="1" fill="rgba(226,96,79,0.35)" stroke="#e2604f" stroke-width="1.3"/>
+            <circle cx="16" cy="16" r="1.4" fill="#ffd75a"/>
+          </svg>
+        </div>
+        <span class="sub-badge">回合制战术 · Roguelike</span>
+        <h3 class="sub-title">灰区战术</h3>
+        <p class="sub-desc">
+          3 人小队、行动点、视线与掩体。程序生成关卡，A* 寻路，敌人会巡逻、包抄、找掩体、集火与撤退。
+        </p>
+        <span class="sub-action">
+          进入灰区
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
         </span>
       </a>

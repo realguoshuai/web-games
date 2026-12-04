@@ -1,0 +1,13 @@
+{
+  "name": "grey-zone-tactics",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "灰区战术 · 回合制战术 Roguelike 原型（纯前端原生 ES Modules，零依赖）",
+  "scripts": {
+    "start": "python -m http.server 8080",
+    "test": "node tests/selftest.mjs",
+    "smoke": "node tests/smoke-boot.mjs",
+    "check": "node tests/selftest.mjs && node tests/smoke-boot.mjs"
+  }
+}

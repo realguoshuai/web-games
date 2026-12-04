@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1f24">
+  <title>灰区战术 · Grey Zone Tactics</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!--
+    页面骨架（第一阶段 B1）。
+    结构约定：
+      - #stage      Canvas 2D 场景（地图 / 单位 / 特效），尺寸由 JS 按容器与 DPR 计算
+      - #hud        DOM HUD（顶栏 / 单位面板 / 技能栏 / 日志），只在战斗阶段显示
+      - #overlay    菜单层（标题 / 设置 / 教学 / 奖励 / 结算），互斥显示
+      - #toast      轻提示（指令被拒绝的原因等）
+    所有 UI 逻辑在 src/ui/ 下，index.html 只放静态结构。
+  -->
+  <div id="app" class="app" data-phase="boot">
+
+    <canvas id="stage" class="stage" aria-label="战场"></canvas>
+
+    <!-- 战斗 HUD：内容由 src/ui/hud.js、panels.js、log.js 填充 -->
+    <div id="hud" class="hud" hidden>
+      <header id="hud-top" class="hud-top">
+        <div class="hud-top__left">
+          <span id="hud-floor" class="chip">第 1 层</span>
+          <span id="hud-turn" class="chip">回合 1</span>
+          <span id="hud-objective" class="chip chip--accent">目标</span>
+        </div>
+        <div class="hud-top__right">
+          <button id="btn-threat" class="icon-btn" type="button" title="敌人警戒范围">警戒</button>
+          <button id="btn-undo" class="icon-btn" type="button" title="撤销移动 (Z)">撤销</button>
+          <button id="btn-pause" class="icon-btn" type="button" title="暂停 / 设置 (Esc)">暂停</button>
+        </div>
+      </header>
+
+      <aside id="panel-unit" class="panel panel--unit" hidden></aside>
+
+      <aside id="log" class="panel panel--log" aria-live="polite"></aside>
+
+      <div id="debug" class="debug" hidden></div>
+
+      <footer id="hud-bottom" class="hud-bottom">
+        <div id="roster" class="roster"></div>
+        <div id="skillbar" class="skillbar"></div>
+        <div class="hud-bottom__actions">
+          <button id="btn-attack" class="btn btn--ghost" type="button">攻击</button>
+          <button id="btn-endturn" class="btn btn--primary" type="button">结束回合</button>
+        </div>
+      </footer>
+
+      <!-- 移动端：确认条（点目标后显示命中率 + 确认/取消） -->
+      <div id="confirm-bar" class="confirm-bar" hidden>
+        <span id="confirm-text" class="confirm-bar__text"></span>
+        <button id="confirm-yes" class="btn btn--primary btn--sm" type="button">确认</button>
+        <button id="confirm-no" class="btn btn--ghost btn--sm" type="button">取消</button>
+      </div>
+    </div>
+
+    <!-- 菜单层 -->
+    <div id="overlay" class="overlay">
+
+      <!-- 标题界面 -->
+      <section id="menu-title" class="menu" hidden>
+        <h1 class="menu__title">灰区战术</h1>
+        <p class="menu__subtitle">GREY ZONE TACTICS · 回合制战术 Roguelike</p>
+        <div class="menu__body">
+          <button id="btn-continue" class="btn btn--primary btn--block" type="button">继续游戏</button>
+          <button id="btn-new" class="btn btn--block" type="button">新游戏</button>
+          <button id="btn-tutorial" class="btn btn--ghost btn--block" type="button">玩法说明</button>
+          <button id="btn-settings" class="btn btn--ghost btn--block" type="button">设置</button>
+        </div>
+        <p id="title-notice" class="menu__notice" hidden></p>
+        <p id="title-version" class="menu__version"></p>
+      </section>
+
+      <!-- 设置 / 暂停 -->
+      <section id="menu-settings" class="menu" hidden>
+        <h2 class="menu__heading">设置</h2>
+        <div class="menu__body menu__body--form">
+          <label class="field">
+            <span class="field__label">动画速度</span>
+            <span class="segmented" id="set-anim">
+              <button type="button" class="segmented__btn" data-speed="1">1x</button>
+              <button type="button" class="segmented__btn" data-speed="2">2x</button>
+              <button type="button" class="segmented__btn" data-speed="4">4x</button>
+            </span>
+          </label>
+
+          <label class="field field--switch">
+            <span class="field__label">显示网格线</span>
+            <input type="checkbox" id="set-grid">
+          </label>
+          <label class="field field--switch">
+            <span class="field__label">显示网格坐标</span>
+            <input type="checkbox" id="set-coords">
+          </label>
+          <label class="field field--switch">
+            <span class="field__label">显示调试信息</span>
+            <input type="checkbox" id="set-debug">
+          </label>
+          <label class="field field--switch">
+            <span class="field__label">显示敌人警戒范围</span>
+            <input type="checkbox" id="set-threat">
+          </label>
+          <label class="field field--switch">
+            <span class="field__label">音效</span>
+            <input type="checkbox" id="set-sound">
+          </label>
+          <label class="field">
+            <span class="field__label">音量</span>
+            <input type="range" id="set-volume" min="0" max="100" step="5">
+          </label>
+        </div>
+        <div class="menu__body">
+          <button id="btn-settings-back" class="btn btn--primary btn--block" type="button">返回</button>
+          <button id="btn-quit" class="btn btn--ghost btn--block" type="button" hidden>放弃本局并返回标题</button>
+        </div>
+      </section>
+
+      <!-- 玩法说明 / 教学 -->
+      <section id="menu-tutorial" class="menu" hidden>
+        <h2 class="menu__heading">玩法说明</h2>
+        <div class="menu__body menu__body--scroll" id="tutorial-body"></div>
+        <div class="menu__body">
+          <button id="btn-tutorial-close" class="btn btn--primary btn--block" type="button">明白了</button>
+        </div>
+      </section>
+
+      <!-- 升级三选一 -->
+      <section id="menu-reward" class="menu" hidden>
+        <h2 class="menu__heading">战术补给</h2>
+        <p class="menu__subtitle" id="reward-subtitle">选择一项强化</p>
+        <div class="menu__body" id="reward-choices"></div>
+      </section>
+
+      <!-- 胜负结算 -->
+      <section id="menu-gameover" class="menu" hidden>
+        <h2 class="menu__heading" id="gameover-title">任务结束</h2>
+        <p class="menu__subtitle" id="gameover-subtitle"></p>
+        <div class="menu__body menu__body--scroll" id="gameover-stats"></div>
+        <div class="menu__body">
+          <button id="btn-again" class="btn btn--primary btn--block" type="button">再来一局</button>
+          <button id="btn-to-title" class="btn btn--ghost btn--block" type="button">返回标题</button>
+        </div>
+      </section>
+
+    </div>
+
+    <div id="toast" class="toast" hidden></div>
+    <div id="fatal" class="fatal" hidden></div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

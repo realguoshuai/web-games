@@ -11,6 +11,7 @@
 | **修仙坊市** | [`immortal-market/`](./immortal-market/) | https://realguoshuai.github.io/web-games/immortal-market/ | 等距 · 探索 | 45° 等距坊市：点击移动、NPC 对话、任务/小地图/时辰，无战斗 |
 | **凡人修仙录 · 实时版** | [`mortal-cultivator/`](./mortal-cultivator/) | https://realguoshuai.github.io/web-games/mortal-cultivator/ | 实时 · 割草 | 剑/刀/雷三位修士任选，走位斩妖兽，突破三选一构筑流派 |
 | **凡人问道录** | [`mortal-quest/`](./mortal-quest/) | https://realguoshuai.github.io/web-games/mortal-quest/ | 文字 · 养成 | 文字修仙养成：历练、炼丹、宗门、秘境 |
+| **灰区战术** | [`grey-zone-tactics/`](./grey-zone-tactics/) | https://realguoshuai.github.io/web-games/grey-zone-tactics/ | 回合制 · 战术 Roguelike | 3 人小队 + 行动点 + 视线/掩体；程序生成关卡、A* 寻路、效用评分 AI |
 
 ## 目录结构
 
@@ -28,6 +29,13 @@ web-games/
 ├── immortal-market/          # 修仙坊市（等距单图）→ 详见其 README.md
 ├── mortal-cultivator/        # 凡人修仙录 · 实时版（index.html + game.js + style.css）
 ├── mortal-quest/             # 凡人问道录（文字版）→ 详见其 README.md
+├── grey-zone-tactics/        # 灰区战术（回合制战术 Roguelike，原生 ES Modules）
+│   ├── index.html
+│   ├── src/core/             #   状态仓库 / 状态机 / 事件总线 / 可复现随机
+│   ├── src/game/             #   地图生成 / 寻路 / 视线 / 掩体 / 战斗结算 / 技能 / AI
+│   ├── src/ui/               #   Canvas 渲染 / 动画队列 / 输入 / HUD / 面板 / 日志
+│   ├── tests/                #   Node 无头自测（`npm test`）
+│   └── DESIGN.md             #   架构设计、状态机、数据模型、验收计划
 └── LICENSE                   # 开源协议
 ```
 
