@@ -18,6 +18,8 @@ import { run, caseCount } from './harness.mjs';
 import './cases/b1-core.mjs';
 import './cases/b2-world.mjs';
 import './cases/b3-combat.mjs';
+import './cases/b5-ai.mjs';
+import './cases/b5-save.mjs';
 
 console.log(`灰区战术 · 自测（${caseCount()} 条）`);
 console.log('');

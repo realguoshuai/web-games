@@ -221,6 +221,18 @@ function advanceFrames(n = 1, stepMs = 50) {
 globalThis.document = documentStub;
 globalThis.window = windowStub;
 
+// 内存版 localStorage 桩（覆盖自动存档 / 续档 / 坏档降级链路）
+const storageMap = new Map();
+globalThis.localStorage = {
+  getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+  setItem: (k, v) => {
+    storageMap.set(k, String(v));
+  },
+  removeItem: (k) => {
+    storageMap.delete(k);
+  },
+};
+
 /* ---------------- 引导 ---------------- */
 
 let failure = null;
@@ -251,7 +263,7 @@ assert.equal(titleMenu.hidden, false);
 assert.equal(settingsMenu.hidden, true);
 assert.equal(elements.get('hud').hidden, true, 'HUD 在标题阶段应隐藏');
 assert.equal(elements.get('btn-new').disabled, false, '战斗已接入，「新游戏」应可用');
-assert.equal(elements.get('btn-continue').disabled, true, '存档未接入，「继续游戏」应禁用');
+assert.equal(elements.get('btn-continue').disabled, true, '初始无存档，「继续游戏」应禁用');
 
 /* ---------------- 设置可真实生效 ---------------- */
 
@@ -349,7 +361,7 @@ assert.equal(undone.x, fromX, '撤销应回到原位');
 assert.equal(undone.y, fromY);
 assert.equal(undone.ap, apBefore, '撤销应恢复 AP');
 
-/* ---------------- 结束回合 ---------------- */
+/* ---------------- 结束回合（触发真实敌方 AI + 自动存档） ---------------- */
 
 const turnBefore = store.get().battle.turn;
 elements.get('btn-endturn').dispatch('click');
@@ -358,6 +370,21 @@ advanceFrames(2);
 assert.equal(store.get().battle.turn, turnBefore + 1, '回合数应 +1');
 assert.equal(store.getTransient().battlePhase, 'playerInput');
 assert.equal(store.getTransient().animLock, false);
+assert.ok(store.getTransient().lastAiDecision, '敌方 AI 应真实执行并写入 lastAiDecision');
+assert.ok(storageMap.has('gzt.save.v1'), '稳定点应已写入 localStorage 自动存档');
+assert.equal(store.get().settings.animSpeed, 2, '开新局后先前设置的 2 倍速应保留');
+
+/* ---------------- 读档续玩验证 ---------------- */
+
+// 把当前状态模拟清成空后，经标题点「继续游戏」应恢复到第 2 回合
+const turnSaved = store.get().battle.turn;
+store.reset('simReload');
+fsm.force('title');
+assert.equal(elements.get('btn-continue').disabled, false, '存在自动存档时「继续游戏」应启用');
+elements.get('btn-continue').dispatch('click');
+assert.equal(fsm.state, 'battle', '点继续游戏应进入战斗');
+assert.equal(store.get().battle.turn, turnSaved, '续档后回合数应与存档一致');
+assert.equal(store.get().settings.animSpeed, 2, '续档后玩家设置应保持');
 
 /* ---------------- 暂停 / 返回 / 放弃 ---------------- */
 
@@ -372,6 +399,18 @@ elements.get('btn-quit').dispatch('click');
 assert.equal(fsm.state, 'title');
 assert.equal(store.get().battle, null, '放弃后应清空战斗');
 assert.equal(elements.get('hud').hidden, true);
+assert.equal(elements.get('btn-continue').disabled, true, '放弃后无进行中战局，「继续游戏」应禁用');
+assert.equal(store.get().settings.animSpeed, 2, '放弃本局后仍应保留玩家设置');
+
+/* ---------------- 坏档降级不白屏 ---------------- */
+
+storageMap.set('gzt.save.v1', '{corrupt-json');
+elements.get('btn-continue').disabled = false;
+elements.get('btn-continue').dispatch('click');
+assert.equal(fsm.state, 'title', '坏档续档应安全停留在标题页');
+assert.equal(storageMap.get('gzt.save.corrupt'), '{corrupt-json', '坏档原文应备份至 gzt.save.corrupt');
+assert.equal(storageMap.has('gzt.save.v1'), false, '主档应已清除');
+assert.ok(elements.get('title-notice').textContent.includes('gzt.save.corrupt'), '标题提示条应提示坏档备份');
 
 /* ---------------- 全局错误兜底 ---------------- */
 
@@ -381,5 +420,5 @@ assert.ok(windowListeners.has('unhandledrejection'), '应注册 unhandledrejecti
 // 调试面板用了 setInterval，不关掉的话 Node 进程不会退出
 gzt.debug.stop();
 
-console.log('✓ 启动冒烟测试通过：引导 → 标题 → 设置 → 新游戏 → 移动/撤销 → 结束回合 → 暂停/放弃');
+console.log('✓ 启动冒烟测试通过：引导 → 标题 → 设置 → 新游戏 → 移动/撤销 → AI回合 → 自动存读档 → 放弃 → 坏档降级');
 process.exit(0);

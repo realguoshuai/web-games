@@ -72,6 +72,8 @@ export function createLog({ store }) {
         return [`爆炸波及 ${e.affected.length} 个目标`];
       case 'extraction':
         return [`${unitName(e.unitId)} 进入撤离区`, 'sys'];
+      case 'alarm':
+        return [`${unitName(e.unitId)} 发现我方踪迹，敌方拉响警戒`, 'hurt'];
       case 'outcome':
         return [`战斗结束：${e.result === 'win' ? '胜利' : '失败'}（${e.reason}）`, e.result === 'win' ? 'kill' : 'hurt'];
       default:

@@ -209,6 +209,38 @@ export function createEngine({ store, enemyRunner = null }) {
     return events;
   }
 
+  /**
+   * 读档恢复：不重新结算 beginSideTurn，原样保留各单位 AP / HP / 冷却 / 状态。
+   * 调用方已先用 store.replaceState(savedState) 写入状态。
+   */
+  function resumeFromState() {
+    store.resetTransient();
+    nav.invalidate();
+    los.invalidate();
+    rebuildEnv();
+    const s = store.get();
+    if (s.run.status === RUN_STATUS.IN_BATTLE && s.battle) {
+      const firstPlayer = s.battle.units.find((u) => u.alive && u.team === TEAM.PLAYER);
+      store.setTransient(
+        {
+          battlePhase: BATTLE_PHASE.PLAYER_INPUT,
+          inputLocked: false,
+          selectedUnitId: firstPlayer?.id ?? null,
+        },
+        'phase',
+      );
+    } else if (s.run.status === RUN_STATUS.REWARD) {
+      store.setTransient(
+        {
+          battlePhase: BATTLE_PHASE.LEVEL_CLEAR,
+          inputLocked: true,
+          selectedUnitId: null,
+        },
+        'phase',
+      );
+    }
+  }
+
   /** 过关后选一项升级并进入下一层 */
   function chooseReward(upgradeId) {
     const s0 = store.get();
@@ -700,14 +732,13 @@ export function createEngine({ store, enemyRunner = null }) {
     return out;
   }
 
-  /** 当前可选的升级项（过关后） */
+  /** 当前可选的升级项（过关后，纯只读不推进 rngState，读档前后选项一致） */
   function rewardChoices() {
     const s = store.get();
     if (s.run.status !== RUN_STATUS.REWARD) return [];
-    syncRngIn();
-    const choices = rollRewards(rng, s.run);
-    syncRngOut();
-    return choices;
+    const baseSeed = s.rngState?.seed ?? s.battle?.seed ?? 1;
+    const rewardRng = createRng(baseSeed).fork(`reward:${s.run.floor}`);
+    return rollRewards(rewardRng, s.run);
   }
 
   return {
@@ -718,6 +749,7 @@ export function createEngine({ store, enemyRunner = null }) {
     startRun,
     startBattle,
     loadBattle,
+    resumeFromState,
     chooseReward,
     rebuildEnv,
     getReach,
