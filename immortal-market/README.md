@@ -2,8 +2,8 @@
 
 2D 俯视角修仙 RPG。数值体系（境界/物品/任务）承自同仓库 `legacy/` 的文字版《凡人修仙录》，画面玩法为坊市行走 + 后山斩妖。**纯原生 Canvas 2D，零依赖、零构建、单页运行。**
 
-> 线上地址：https://realguoshuai.github.io/text_game/
-> 文字版仍可访问：https://realguoshuai.github.io/text_game/legacy/
+> 线上地址：https://realguoshuai.github.io/web-games/immortal-market/
+> 文字版访问：https://realguoshuai.github.io/web-games/mortal-quest/
 
 ## 目录结构
 

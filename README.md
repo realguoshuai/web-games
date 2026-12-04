@@ -1,50 +1,40 @@
-# 修仙小游戏集 · 网页版
+# Web Games · 网页小游戏合集
 
-一个仓库跑四个游戏，全部是**纯原生 Canvas 2D + Vanilla JS，零依赖、零构建**。
-推送到 `main` 分支即自动发布（GitHub Pages）—— 根地址就是统一入口页：
+一个仓库集中管理多款网页小游戏，全部采用**纯原生 HTML5 / Canvas 2D + Vanilla JS，零依赖、零构建**。
+推送到 `main` 分支即自动通过 GitHub Pages 发布——根地址即合集统一入口页：
 
-**https://realguoshuai.github.io/text_game/**
+**https://realguoshuai.github.io/web-games/**
 
-| 游戏 | 线上地址 | 类型 | 一句话 |
-|---|---|---|---|
-| **仙岛寻踪** ★主力 | https://realguoshuai.github.io/text_game/games/immortal-isles/ | 等距 · 多地图 · 动作 | 浮空仙岛之间无缝流转：斩妖、装备、境界、坊市、三档存档 |
-| **修仙坊市** | https://realguoshuai.github.io/text_game/games/immortal-market/ | 等距 · 探索 | 45° 等距坊市：点击移动、NPC 对话、任务/小地图/时辰，无战斗 |
-| **凡人修仙录 · 实时版** | https://realguoshuai.github.io/text_game/games/mortal-cultivator/ | 实时 · 割草 | 剑/刀/雷三位修士任选，走位斩妖兽，突破三选一构筑流派 |
-| **凡人问道录** | https://realguoshuai.github.io/text_game/games/mortal-quest/ | 文字 · 养成 | 文字修仙养成：历练、炼丹、宗门、秘境（最早的一版） |
-
-### 旧地址兼容
-
-重组前的老链接照旧可用 —— 这四个目录里各只有一个跳转页（`<meta http-equiv="refresh">`），不是游戏本体：
-
-| 老地址 | 跳转到 |
-|---|---|
-| `/immortal-game/` | `games/immortal-market/` |
-| `/legacy/` | `games/mortal-quest/` |
-| `/realtime/` | `games/mortal-cultivator/` |
-| `/test/` | `games/immortal-isles/` |
+| 游戏 | 目录 | 线上地址 | 类型 | 简介 |
+|---|---|---|---|---|
+| **仙岛寻踪** ★主力 | [`immortal-isles/`](./immortal-isles/) | https://realguoshuai.github.io/web-games/immortal-isles/ | 等距 · 多地图 · 动作 | 浮空仙岛之间无缝流转：斩妖、装备、境界、坊市、三档存档 |
+| **修仙坊市** | [`immortal-market/`](./immortal-market/) | https://realguoshuai.github.io/web-games/immortal-market/ | 等距 · 探索 | 45° 等距坊市：点击移动、NPC 对话、任务/小地图/时辰，无战斗 |
+| **凡人修仙录 · 实时版** | [`mortal-cultivator/`](./mortal-cultivator/) | https://realguoshuai.github.io/web-games/mortal-cultivator/ | 实时 · 割草 | 剑/刀/雷三位修士任选，走位斩妖兽，突破三选一构筑流派 |
+| **凡人问道录** | [`mortal-quest/`](./mortal-quest/) | https://realguoshuai.github.io/web-games/mortal-quest/ | 文字 · 养成 | 文字修仙养成：历练、炼丹、宗门、秘境 |
 
 ## 目录结构
 
-```
-index.html                 # 统一入口页（四张卡片，暗金修仙风）
-games/
-  immortal-isles/          # 仙岛寻踪 —— 主力，等距多地图 ARPG
-    js/game.js             #   单文件引擎（约 9000 行）
-    assets/                #   图集 PNG/WebP + JSON 元数据 + 地图数据
-    tools/                 #   素材生成脚本 + 无头自测
-    ASSETS.md              #   素材清单与授权
-    EXTERNAL_MAPS.md       #   外来地图来源与接入说明
-  immortal-market/         # 修仙坊市（等距单图）→ 详见其 README.md
-  mortal-cultivator/       # 凡人修仙录 · 实时版（index.html + game.js + style.css）
-  mortal-quest/            # 凡人问道录（文字版）→ 详见其 README.md
-immortal-game/ legacy/ realtime/ test/    # 旧地址跳转页（各 1 个 index.html）
-DEV_NOTES.md               # 开发笔记：踩坑记录 & 后续计划
-ASSETS_Meowa_Prompts.md    # 素材生成提示词
+```text
+web-games/
+├── README.md                 # 合集总览与在线入口说明
+├── index.html                # 合集统一入口页（四张游戏卡片）
+├── immortal-isles/           # 仙岛寻踪 —— 主力，等距多地图 ARPG
+│   ├── index.html
+│   ├── js/game.js            #   单文件引擎（约 9000 行）
+│   ├── assets/               #   图集 PNG/WebP + JSON 元数据 + 地图数据
+│   ├── tools/                #   素材生成脚本 + 无头自测
+│   ├── ASSETS.md             #   素材清单与授权
+│   └── EXTERNAL_MAPS.md      #   外来地图来源与接入说明
+├── immortal-market/          # 修仙坊市（等距单图）→ 详见其 README.md
+├── mortal-cultivator/        # 凡人修仙录 · 实时版（index.html + game.js + style.css）
+├── mortal-quest/             # 凡人问道录（文字版）→ 详见其 README.md
+├── DEV_NOTES.md              # 开发笔记：踩坑记录 & 后续计划
+└── ASSETS_Meowa_Prompts.md   # 素材生成提示词
 ```
 
 ## 各游戏要点
 
-### 仙岛寻踪 · `games/immortal-isles/`（主力）
+### 仙岛寻踪 · `immortal-isles/`（主力）
 
 等距多地图动作 RPG。单文件引擎 `js/game.js`（约 9000 行），无框架、无构建。
 
@@ -64,20 +54,20 @@ ASSETS_Meowa_Prompts.md    # 素材生成提示词
 - **手机**：默认取最广视野，一指摇杆 + 一指技能；画布双指捏合缩放默认关闭（防误触）。
 - 素材与授权见 `ASSETS.md`；素材生成与无头自测脚本在 `tools/`。
 
-### 修仙坊市 · `games/immortal-market/`
+### 修仙坊市 · `immortal-market/`
 
 等距单图坊市（`index.html` + `js/iso.js` + `css/iso.css`）：点击移动、与书生/商贩等 NPC 对话、
 任务链、小地图、时辰，**无战斗**。同目录 `js/game.js` 内还留着早期 2D 俯视角战斗版的引擎源码
 （当前无独立入口页）。玩法与数据口径见其 `README.md`。
 
-### 凡人修仙录 · 实时版 · `games/mortal-cultivator/`
+### 凡人修仙录 · 实时版 · `mortal-cultivator/`
 
 `index.html` + `game.js` + `style.css` 三文件。剑/刀/雷三位修士任选，实时走位斩妖兽，
 境界由炼气至化神，每次突破三选一构筑流派。
 
 > 操作：WASD / 方向键移动，J / 空格发飞剑；手机端左半屏拖动 = 浮动摇杆，右半屏点按 = 出剑。
 
-### 凡人问道录 · `games/mortal-quest/`
+### 凡人问道录 · `mortal-quest/`
 
 最早的文字版《凡人修仙录》——境界、物品、技能、宗门、秘境等原始数据与事件链，
 拆分在 `data/` 下（`realms*.js` / `items*.js` / `skills.js` / `events.js` / `dungeon_*.js` …）。
@@ -87,8 +77,8 @@ ASSETS_Meowa_Prompts.md    # 素材生成提示词
 
 - 素材以 **AI 生成 + Pillow 后处理**（抠底 / 去水印 / 拼帧 / 调色）产出的图集为主，
   部分国风装饰裁自 FreePixel（freepixel.art）。
-- 部分作品目录下的 `assets/CREDITS.txt`（如 `games/immortal-market/assets/CREDITS.txt`、
-  `games/immortal-isles/assets/CREDITS.txt`）记录该作素材的来源与授权，转载或商用前请先读。
+- 部分作品目录下的 `assets/CREDITS.txt`（如 `immortal-market/assets/CREDITS.txt`、
+  `immortal-isles/assets/CREDITS.txt`）记录该作素材的来源与授权，转载或商用前请先读。
 - **换素材**：用同名 PNG 覆盖 `assets/` 下文件即可，代码零改动；
   素材缺失或加载失败时游戏自动回退占位符，仍可运行。
 - 推荐来源（CC0 / CC-BY）：OpenGameArt「Isometric Floor Tiles / Isometric Town Tiles」、

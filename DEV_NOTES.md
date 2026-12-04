@@ -1,7 +1,7 @@
 # 开发笔记：踩坑记录 & 后续计划
 
-> 更新：2026-09-13。线上入口 https://realguoshuai.github.io/text_game/
-> 三个游戏：`ImmortalGame/`（等距坊市）、`legacy/`（文字版）、`realtime/`（实时割草版）
+> 更新：2026-12-04。线上入口 https://realguoshuai.github.io/web-games/
+> 四个游戏：`immortal-isles/`（仙岛寻踪）、`immortal-market/`（修仙坊市）、`mortal-cultivator/`（凡人修仙录·实时版）、`mortal-quest/`（凡人问道录）
 
 ---
 
@@ -81,5 +81,5 @@ python ImmortalGame/tools/build_index_inline.py
 node --check ImmortalGame/js/iso.js
 
 # 线上是否生效（绕缓存）
-# 浏览器打开 https://raw.githubusercontent.com/realguoshuai/text_game/main/<路径>?cb=<随机数>
+# 浏览器打开 https://raw.githubusercontent.com/realguoshuai/web-games/main/<路径>?cb=<随机数>
 ```
