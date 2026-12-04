@@ -302,11 +302,19 @@ assert.ok(enemies.length >= 3, '应有敌人');
 assert.equal(store.get().run.floor, 1);
 assert.equal(store.getTransient().battlePhase, 'playerInput');
 
+// 棋盘几何布局断言：标题页先 resize 后进入战斗，棋盘必须重新算格子尺寸并居中，不得缩在左上角 (0,0)
+const geo = gzt.renderer.geometry;
+assert.ok(geo.originX > 20, `棋盘应水平居中，实际 originX=${geo.originX}（缩在左上角 bug）`);
+assert.ok(geo.originY >= 50, `棋盘应避开顶栏，实际 originY=${geo.originY}`);
+assert.ok(geo.cell > 40, `900x640 下 ${battle.w}x${battle.h} 棋盘格应放大利用空间，实际 cell=${geo.cell}`);
+
 // 开场动画期间应锁输入
 assert.equal(store.getTransient().animLock, true, '开场动画期间应锁输入');
 effects.skip();
 advanceFrames(2);
 assert.equal(store.getTransient().animLock, false, '动画播完应解锁');
+assert.equal(elements.get('btn-endturn').disabled, false, '动画播完后「结束回合」按钮必须立即解锁');
+assert.ok(gzt.renderer.overlayInfo().reachSize > 0, '动画播完后选中单位的蓝色可达范围必须立即显示');
 
 // HUD 内容
 assert.equal(elements.get('hud-floor').textContent, '第 1 层');

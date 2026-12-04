@@ -356,12 +356,15 @@ export function createEffects({ renderer, store, onSound = null }) {
   function finishBatch() {
     clearAll();
     const job = queue.shift();
-    job?.onDone?.();
-    if (queue.length > 0) {
-      startJob(queue[0]);
-    } else {
+    if (queue.length === 0) {
       playing = false;
       current = null;
+    }
+    job?.onDone?.();
+    if (!playing && queue.length > 0) {
+      startJob(queue[0]);
+    } else if (playing && queue.length > 0 && current === job) {
+      startJob(queue[0]);
     }
   }
 

@@ -1,5 +1,5 @@
 /**
- * 单位信息面板：选中/悬停单位的详情、命中率预览、移动预览。
+ * 单位信息面板：选中/悬停单位的详情、可视化血量/AP条、命中率预览、移动预览。
  *
  * 命中率预览直接展示 computeHit 的分项明细 —— 玩家能看清"为什么打不中"，
  * 而不是只看到一个百分比。
@@ -37,6 +37,29 @@ export function createPanels({ store }) {
     return p;
   }
 
+  function meter(label, valueText, ratio, fillClass) {
+    const wrap = document.createElement('div');
+    wrap.className = 'meter';
+
+    const row = document.createElement('div');
+    row.className = 'meter__row';
+    const k = document.createElement('span');
+    k.textContent = label;
+    const v = document.createElement('strong');
+    v.textContent = valueText;
+    row.append(k, v);
+
+    const track = document.createElement('div');
+    track.className = 'meter__track';
+    const fill = document.createElement('div');
+    fill.className = `meter__fill ${fillClass}`;
+    fill.style.width = `${Math.round(Math.max(0, Math.min(1, ratio)) * 100)}%`;
+    track.append(fill);
+
+    wrap.append(row, track);
+    return wrap;
+  }
+
   /**
    * 显示单位详情。
    * @param {object|null} unit
@@ -50,31 +73,64 @@ export function createPanels({ store }) {
     el.hidden = false;
     el.textContent = '';
 
-    el.append(section(unit.name));
-    el.append(line(`生命 ${unit.hp}/${unit.maxHp}`));
-    el.append(line(`行动点 ${apText(unit.ap)}/${apText(unit.maxAp)}`));
+    // 标题 + 阵营胶囊
+    const head = document.createElement('div');
+    head.className = 'panel__head';
+    const name = document.createElement('h3');
+    name.className = 'panel__name';
+    name.textContent = unit.name;
+    const tag = document.createElement('span');
+    const isPlayer = unit.team === TEAM.PLAYER;
+    tag.className = `panel__tag ${isPlayer ? 'panel__tag--player' : 'panel__tag--enemy'}`;
+    tag.textContent = isPlayer ? '友军' : unit.elite ? '精英' : '敌军';
+    head.append(name, tag);
+    el.append(head);
 
+    // 血量与 AP 可视化进度条
+    const bars = document.createElement('div');
+    bars.className = 'panel__bars';
+    const hpRatio = unit.hp / Math.max(1, unit.maxHp);
+    const hpClass =
+      hpRatio > 0.6 ? 'meter__fill--hp-ok' : hpRatio > 0.3 ? 'meter__fill--hp-mid' : 'meter__fill--hp-low';
+    bars.append(meter('生命 HP', `${unit.hp}/${unit.maxHp}`, hpRatio, hpClass));
+    bars.append(meter('行动 AP', `${apText(unit.ap)}/${apText(unit.maxAp)}`, unit.ap / Math.max(1, unit.maxAp), 'meter__fill--ap'));
+    el.append(bars);
+
+    // 武器与属性摘要卡
     const weapon = getWeapon(unit.weaponId);
-    el.append(line(`${weapon.name} · 射程 ${weapon.minRange}~${weapon.maxRange} · 伤害 ${weapon.dmgMin}~${weapon.dmgMax}`));
-    if (unit.armor > 0) el.append(line(`护甲 ${unit.armor}`));
-    if (unit.accBonus) el.append(line(`命中 ${unit.accBonus > 0 ? '+' : ''}${unit.accBonus}%`));
-    if (unit.dmgBonus) el.append(line(`伤害 +${unit.dmgBonus}`));
+    const extras = [];
+    if (unit.armor > 0) extras.push(`护甲 ${unit.armor}`);
+    if (unit.accBonus) extras.push(`命中 ${unit.accBonus > 0 ? '+' : ''}${unit.accBonus}%`);
+    if (unit.dmgBonus) extras.push(`伤害 +${unit.dmgBonus}`);
+    const weaponBox = document.createElement('div');
+    weaponBox.className = 'panel__weapon';
+    weaponBox.textContent =
+      `${weapon.name} · 射程 ${weapon.minRange}~${weapon.maxRange} · 伤害 ${weapon.dmgMin}~${weapon.dmgMax}` +
+      (extras.length ? ` · ${extras.join(' · ')}` : '');
+    el.append(weaponBox);
 
     if (unit.statuses.length > 0) {
       const names = unit.statuses.map((s) => `${STATUS[s.id]?.name ?? s.id}(${s.turns})`).join('、');
       el.append(line(`状态：${names}`, 'panel__warn'));
     }
 
-    if (unit.team === TEAM.PLAYER) {
+    if (isPlayer) {
       for (const entry of unit.skills) {
         const skill = getSkill(entry.id);
-        el.append(line(`· ${skill.name}（${apText(skill.apCost)} AP）${entry.cd > 0 ? ` 冷却 ${entry.cd}` : ''}`, 'panel__dim'));
+        const row = document.createElement('div');
+        row.className = 'panel__skill';
+        const left = document.createElement('span');
+        left.textContent = `${skill.name}（${apText(skill.apCost)} AP）`;
+        const right = document.createElement('span');
+        right.className = entry.cd > 0 ? 'panel__skill-cd' : 'panel__dim';
+        right.textContent = entry.cd > 0 ? `冷却 ${entry.cd}` : '就绪';
+        row.append(left, right);
+        el.append(row);
       }
     } else if (store.get().settings.showDebug && unit.ai) {
       el.append(line(`AI：${unit.ai.state}（调试）`, 'panel__dim'));
     }
 
-    // 命中率 / 移动预览挂在单位信息下方（由 showHit / showMove 追加）
     el.append(placeholder('hit'));
     el.append(placeholder('move'));
     lastHitKey = '';
@@ -109,16 +165,25 @@ export function createPanels({ store }) {
     if (!info.ok) {
       box.append(line(REASON_TEXT[info.reason] ?? info.reason, 'panel__warn'));
       if (info.breakdown) {
-        box.append(line(`命中率 ${info.chance}%（但当前不可射击）`, 'panel__dim'));
+        box.append(line(`命中率 ${info.chance}%（当前不可射击）`, 'panel__dim'));
       }
       return;
     }
 
     const coverLabel = info.cover === 'full' ? '全掩体' : info.cover === 'half' ? '半掩体' : '无掩体';
-    box.append(line(`命中率 ${info.chance}% · ${coverLabel}${info.flanked ? ' · 侧袭' : ''}`, 'panel__strong'));
-    box.append(line(`暴击 ${info.critChance}% · 期望伤害 ${info.expected} · 消耗 ${apText(info.apCost)} AP`, 'panel__dim'));
+    box.append(line(`命中 ${info.chance}% · ${coverLabel}${info.flanked ? ' · 侧袭!' : ''}`, 'panel__strong'));
+    box.append(line(`暴击 ${info.critChance}% · 均伤 ${info.expected} · 消耗 ${apText(info.apCost)} AP`, 'panel__dim'));
     for (const [label, mod] of info.breakdown) {
-      box.append(line(`  ${label} ${mod > 0 ? '+' : ''}${mod}`, 'panel__dim'));
+      const row = document.createElement('div');
+      row.className = 'panel__breakdown';
+      const k = document.createElement('span');
+      k.className = 'panel__dim';
+      k.textContent = label;
+      const v = document.createElement('span');
+      v.className = mod > 0 ? 'panel__pos' : mod < 0 ? 'panel__neg' : 'panel__dim';
+      v.textContent = `${mod > 0 ? '+' : ''}${mod}%`;
+      row.append(k, v);
+      box.append(row);
     }
   }
 
@@ -136,11 +201,11 @@ export function createPanels({ store }) {
     box.textContent = '';
     if (!info) return;
 
-    box.append(section('移动'));
+    box.append(section('移动预览'));
     if (info.ok) {
       box.append(line(`消耗 ${apText(info.cost)} AP → 剩余 ${apText(info.apAfter)} AP`, 'panel__dim'));
     } else {
-      const extra = info.need ? `（需要 ${apText(info.need)} AP，现有 ${apText(info.have)} AP）` : '';
+      const extra = info.need ? `（需 ${apText(info.need)} AP，现有 ${apText(info.have)} AP）` : '';
       box.append(line(`${REASON_TEXT[info.reason] ?? info.reason}${extra}`, 'panel__warn'));
     }
   }

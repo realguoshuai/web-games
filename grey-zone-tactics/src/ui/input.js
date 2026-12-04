@@ -336,17 +336,30 @@ export function createInput({ store, engine, renderer, effects, ui, hooks = {} }
       return;
     }
 
-    const t = transient();
+    let t = transient();
     const sel = selectedUnit();
+    // 开局 / 续档 / 回合切换时已默认选中一名存活玩家，自动进入 UNIT_SELECTED 立即亮出可达范围与目标
+    if (sel && t.inputMode === INPUT_MODE.IDLE && !locked()) {
+      store.setTransient({ inputMode: INPUT_MODE.UNIT_SELECTED }, 'mode');
+      t = transient();
+    }
+
     let reach = null;
     let targets = null;
     let aoe = null;
 
-    if (sel && t.inputMode === INPUT_MODE.UNIT_SELECTED) {
+    if (sel && t.inputMode === INPUT_MODE.UNIT_SELECTED && !locked()) {
       reach = engine.getReach(sel.id);
     }
-    if (sel && (t.inputMode === INPUT_MODE.UNIT_SELECTED || t.inputMode === INPUT_MODE.TARGET_ATTACK)) {
-      targets = engine.listAttackTargets(sel.id).map((x) => ({ unitId: x.unitId, ok: x.ok }));
+    if (sel && (t.inputMode === INPUT_MODE.UNIT_SELECTED || t.inputMode === INPUT_MODE.TARGET_ATTACK) && !locked()) {
+      targets = engine.listAttackTargets(sel.id).map((x) => ({
+        unitId: x.unitId,
+        ok: x.ok,
+        chance: x.chance,
+        cover: x.cover,
+        flanked: x.flanked,
+        reason: x.reason,
+      }));
     }
 
     renderer.setOverlay({

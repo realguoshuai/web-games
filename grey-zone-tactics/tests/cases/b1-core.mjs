@@ -573,3 +573,17 @@ test('B1-14', 'menus.js / main.js 引用的 DOM id 均在 index.html 中存在',
   }
   assert.deepEqual(missing, [], `以下 id 在 index.html 中不存在：${missing.join(', ')}`);
 });
+
+/* ------------------------------------------------------------------ */
+/* B1-15 CSS [hidden] 隐藏兜底：禁止 display:flex 盖掉 HTML hidden    */
+/* ------------------------------------------------------------------ */
+
+test('B1-15', 'style.css 中 .confirm-bar 等可隐藏 flex 容器必须遵守 [hidden] 隐藏规则', () => {
+  const css = readFileSync(resolve(ROOT, 'css/style.css'), 'utf8');
+  const hasGlobalHidden = /\[hidden\]\s*\{\s*display:\s*none\s*!important\s*;?\s*\}/.test(css);
+  const hasConfirmHidden = /\.confirm-bar\[hidden\]\s*\{\s*display:\s*none\b/.test(css);
+  assert.ok(
+    hasGlobalHidden || hasConfirmHidden,
+    'style.css 必须保证 .confirm-bar[hidden] 真正隐藏（避免桌面端常驻幽灵确认条）',
+  );
+});

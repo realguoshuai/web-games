@@ -73,7 +73,27 @@ export function createHud({ store, input, hooks = {} }) {
       meta.className = 'roster__meta';
       meta.textContent = u.alive ? `HP ${u.hp}/${u.maxHp} · AP ${apText(u.ap)}` : '阵亡';
 
-      btn.append(name, meta);
+      const bars = document.createElement('div');
+      bars.className = 'roster__bars';
+
+      const hpRatio = u.alive ? Math.max(0, Math.min(1, u.hp / Math.max(1, u.maxHp))) : 0;
+      const hpBar = document.createElement('div');
+      hpBar.className = 'roster__bar';
+      const hpFill = document.createElement('div');
+      hpFill.className = `roster__bar-fill ${hpRatio > 0.6 ? 'roster__bar-fill--hp' : hpRatio > 0.3 ? 'roster__bar-fill--hp-mid' : 'roster__bar-fill--hp-low'}`;
+      hpFill.style.width = `${Math.round(hpRatio * 100)}%`;
+      hpBar.append(hpFill);
+
+      const apRatio = u.alive ? Math.max(0, Math.min(1, u.ap / Math.max(1, u.maxAp))) : 0;
+      const apBar = document.createElement('div');
+      apBar.className = 'roster__bar';
+      const apFill = document.createElement('div');
+      apFill.className = 'roster__bar-fill roster__bar-fill--ap';
+      apFill.style.width = `${Math.round(apRatio * 100)}%`;
+      apBar.append(apFill);
+
+      bars.append(hpBar, apBar);
+      btn.append(name, meta, bars);
       btn.addEventListener('click', () => input.selectUnit(u.id));
       elRoster.append(btn);
     });
