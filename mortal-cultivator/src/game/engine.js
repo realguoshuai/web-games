@@ -48,6 +48,7 @@ export function createEngine({ saveData, callbacks = {}, rand = Math.random } = 
     monsters: [],
     projectiles: [],
     slashes: [],
+    hitSlashes: [],
     lightnings: [],
     shockwaves: [],
     orbs: [],
@@ -146,6 +147,7 @@ export function createEngine({ saveData, callbacks = {}, rand = Math.random } = 
       walkPhase: 0,
       moving: false,
       hitFlash: 0,
+      castAnim: 0,
     };
 
     state.treasures = { sword: 0, thunder: 0, blade: 0, bagua: 0 };
@@ -156,6 +158,7 @@ export function createEngine({ saveData, callbacks = {}, rand = Math.random } = 
     state.monsters = [];
     state.projectiles = [];
     state.slashes = [];
+    state.hitSlashes = [];
     state.lightnings = [];
     state.shockwaves = [];
     state.orbs = [];
@@ -220,7 +223,47 @@ export function createEngine({ saveData, callbacks = {}, rand = Math.random } = 
     return { val, crit };
   }
 
-  function damageMonster(m, baseDmg, knockX = 0, knockY = 0, knockForce = 0) {
+  function addHitSlash(x, y, angle, color, scale = 1) {
+    if (state.hitSlashes.length >= 42) state.hitSlashes.shift();
+    state.hitSlashes.push({
+      x,
+      y,
+      angle: angle + (rand() - 0.5) * 0.55,
+      color,
+      scale,
+      life: 0.22,
+      maxLife: 0.22,
+    });
+  }
+
+  function buildLightningPaths(tx, ty) {
+    const segs = 8;
+    const topX = tx + (rand() - 0.5) * 70;
+    const topY = ty - 340;
+    const main = [{ x: topX, y: topY }];
+    for (let i = 1; i < segs; i++) {
+      const t = i / segs;
+      const jitter = (1 - Math.abs(t - 0.5) * 1.4) * 44;
+      main.push({
+        x: topX + (tx - topX) * t + (rand() - 0.5) * jitter,
+        y: topY + (ty - topY) * t,
+      });
+    }
+    main.push({ x: tx, y: ty });
+
+    const branches = [];
+    for (let b = 0; b < 3; b++) {
+      const idx = 2 + Math.floor(rand() * (segs - 3));
+      const p0 = main[idx];
+      const dir = rand() < 0.5 ? -1 : 1;
+      const p1 = { x: p0.x + dir * (24 + rand() * 32), y: p0.y + 34 + rand() * 26 };
+      const p2 = { x: p1.x + dir * (16 + rand() * 28), y: p1.y + 28 + rand() * 28 };
+      branches.push([p0, p1, p2]);
+    }
+    return { main, branches };
+  }
+
+  function damageMonster(m, baseDmg, knockX = 0, knockY = 0, knockForce = 0, hitFx = null) {
     if (!m || m.hp <= 0) return false;
     const { val, crit } = rollDamage(baseDmg);
     m.hp -= val;
@@ -229,6 +272,10 @@ export function createEngine({ saveData, callbacks = {}, rand = Math.random } = 
       const resist = m.isBoss ? 0.12 : m.elite ? 0.45 : 1;
       m.vx += knockX * knockForce * resist;
       m.vy += knockY * knockForce * resist;
+    }
+
+    if (hitFx) {
+      addHitSlash(m.x, m.y, hitFx.angle ?? 0, crit ? '#fde047' : hitFx.color ?? '#67e8f9', crit ? 1.35 : 1);
     }
 
     addText(
@@ -372,26 +419,32 @@ export function createEngine({ saveData, callbacks = {}, rand = Math.random } = 
     const target = findNearestMonster(660);
     const baseA = target ? Math.atan2(target.y - p.y, target.x - p.x) : p.aimAngle;
     const count = spec.count;
-    const spread = count <= 1 ? 0 : Math.min(1.45, 0.22 * (count - 1));
+    const spread = count <= 1 ? 0 : Math.min(1.5, 0.24 * (count - 1));
+    p.castAnim = 1;
 
     for (let i = 0; i < count; i++) {
       if (state.projectiles.length >= LIMITS.MAX_PROJECTILES) state.projectiles.shift();
       const offset = count === 1 ? 0 : -spread / 2 + (spread * i) / (count - 1);
       const a = baseA + offset;
+      const sx = p.x + Math.cos(a) * 24;
+      const sy = p.y - 10 + Math.sin(a) * 24;
       state.projectiles.push({
         kind: 'sword',
-        x: p.x + Math.cos(a) * 18,
-        y: p.y + Math.sin(a) * 18,
+        lv,
+        x: sx,
+        y: sy,
         vx: Math.cos(a) * spec.speed,
         vy: Math.sin(a) * spec.speed,
         angle: a,
         dmg: spec.dmg,
         pierce: spec.pierce,
         hitIds: new Set(),
-        life: 1.15,
-        color: '#67e8f9',
+        trail: [{ x: sx, y: sy }],
+        life: 1.2,
+        color: lv >= 5 ? '#f5c96a' : '#67e8f9',
       });
     }
+    spawnParticles(p.x + Math.cos(baseA) * 20, p.y - 8 + Math.sin(baseA) * 20, lv >= 5 ? '#f5c96a' : '#67e8f9', 5, 110, 3);
     sound('sword');
   }
 
@@ -400,19 +453,22 @@ export function createEngine({ saveData, callbacks = {}, rand = Math.random } = 
     const p = state.player;
     const visible = state.monsters.filter((m) => distSq(p.x, p.y, m.x, m.y) < 560 * 560);
     if (visible.length === 0) return false;
+    p.castAnim = 1;
 
     for (let s = 0; s < spec.strikes; s++) {
       const target = visible[Math.floor(rand() * visible.length)];
       if (!target) continue;
-      state.lightnings.push({ x: target.x, y: target.y, radius: spec.radius, life: 0.32, maxLife: 0.32 });
-      state.shockwaves.push({ x: target.x, y: target.y, r: 8, maxR: spec.radius, color: '#c084fc', life: 0.28, maxLife: 0.28 });
+      const bolt = buildLightningPaths(target.x, target.y);
+      state.lightnings.push({ x: target.x, y: target.y, radius: spec.radius, main: bolt.main, branches: bolt.branches, life: 0.34, maxLife: 0.34 });
+      state.shockwaves.push({ x: target.x, y: target.y, r: 8, maxR: spec.radius, color: '#c084fc', life: 0.3, maxLife: 0.3 });
+      spawnParticles(target.x, target.y, '#e9d5ff', 8, 170, 3.5);
       for (const m of state.monsters) {
         if (distSq(target.x, target.y, m.x, m.y) <= (spec.radius + m.radius) ** 2) {
-          damageMonster(m, spec.dmg);
+          damageMonster(m, spec.dmg, 0, 0, 0, { angle: Math.PI * 0.5, color: '#c084fc' });
         }
       }
     }
-    addShake(1.6);
+    addShake(1.8);
     sound('thunder');
     return true;
   }
@@ -423,18 +479,20 @@ export function createEngine({ saveData, callbacks = {}, rand = Math.random } = 
     const target = findNearestMonster(360);
     const baseA = target ? Math.atan2(target.y - p.y, target.x - p.x) : p.aimAngle;
     const dirs = spec.dual && spec.arc < 3.1 ? [baseA, baseA + Math.PI] : [baseA];
+    p.castAnim = 1;
 
     for (const a of dirs) {
       state.slashes.push({
         x: p.x,
-        y: p.y,
+        y: p.y - 6,
         angle: a,
         range: spec.range,
         arc: spec.arc,
-        life: 0.24,
-        maxLife: 0.24,
+        life: 0.26,
+        maxLife: 0.26,
         color: '#fb923c',
       });
+      spawnParticles(p.x + Math.cos(a) * spec.range * 0.65, p.y - 6 + Math.sin(a) * spec.range * 0.65, '#fb923c', 7, 160, 3.5);
       for (const m of state.monsters) {
         const dx = m.x - p.x;
         const dy = m.y - p.y;
@@ -446,11 +504,11 @@ export function createEngine({ saveData, callbacks = {}, rand = Math.random } = 
         if (Math.abs(diff) <= spec.arc * 0.55) {
           const nx = d > 0.01 ? dx / d : Math.cos(a);
           const ny = d > 0.01 ? dy / d : Math.sin(a);
-          damageMonster(m, spec.dmg, nx, ny, spec.knock);
+          damageMonster(m, spec.dmg, nx, ny, spec.knock, { angle: a, color: '#fb923c' });
         }
       }
     }
-    addShake(1.2);
+    addShake(1.4);
     sound('blade');
   }
 
@@ -553,6 +611,7 @@ export function createEngine({ saveData, callbacks = {}, rand = Math.random } = 
     p.invTimer = Math.max(0, p.invTimer - dt);
     p.dashCd = Math.max(0, p.dashCd - dt);
     p.hitFlash = Math.max(0, p.hitFlash - dt);
+    p.castAnim = Math.max(0, p.castAnim - dt * 5.2);
     state.shake = Math.max(0, state.shake - dt * 24);
     if (state.comboTimer > 0) {
       state.comboTimer -= dt;
@@ -633,6 +692,10 @@ export function createEngine({ saveData, callbacks = {}, rand = Math.random } = 
       }
       pr.x += pr.vx * dt;
       pr.y += pr.vy * dt;
+      if (pr.trail) {
+        pr.trail.push({ x: pr.x, y: pr.y });
+        if (pr.trail.length > 12) pr.trail.shift();
+      }
 
       if (pr.life <= 0 || pr.x < -40 || pr.x > WORLD.w + 40 || pr.y < -40 || pr.y > WORLD.h + 40) {
         state.projectiles.splice(i, 1);
@@ -641,10 +704,11 @@ export function createEngine({ saveData, callbacks = {}, rand = Math.random } = 
 
       for (const m of state.monsters) {
         if (m.hp <= 0 || pr.hitIds.has(m.id)) continue;
-        if (distSq(pr.x, pr.y, m.x, m.y) <= (14 + m.radius) ** 2) {
+        if (distSq(pr.x, pr.y, m.x, m.y) <= (18 + m.radius) ** 2) {
           pr.hitIds.add(m.id);
           const sp = Math.hypot(pr.vx, pr.vy) || 1;
-          damageMonster(m, pr.dmg, pr.vx / sp, pr.vy / sp, 65);
+          damageMonster(m, pr.dmg, pr.vx / sp, pr.vy / sp, 75, { angle: pr.angle, color: pr.color });
+          spawnParticles(m.x, m.y, pr.color, 5, 165, 3);
           pr.pierce--;
           if (pr.pierce <= 0) {
             state.projectiles.splice(i, 1);
@@ -789,6 +853,7 @@ export function createEngine({ saveData, callbacks = {}, rand = Math.random } = 
 
     // 7) 特效队列衰减
     decayList(state.slashes, dt);
+    decayList(state.hitSlashes, dt);
     decayList(state.lightnings, dt);
     decayList(state.shockwaves, dt, (s) => {
       s.r = s.maxR * (1 - s.life / s.maxLife);

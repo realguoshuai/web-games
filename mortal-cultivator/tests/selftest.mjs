@@ -161,6 +161,34 @@ test('MC-07', 'Web Audio 合成模块无 DOM/无 AudioContext 安全静默', () 
   }
 });
 
+test('MC-08', '飞剑曲线历史轨迹 trail、命中斩痕 hitSlashes 与分叉天雷数据正确产出', () => {
+  const save = createDefaultSave();
+  const eng = createEngine({ saveData: save });
+  eng.startRun('sword', { w: 1280, h: 720 });
+  eng.state.treasures.sword = 5;
+  eng.state.treasures.thunder = 3;
+  eng.state.treasureCd.sword = 0;
+  eng.state.treasureCd.thunder = 0;
+
+  const m = eng.spawnMonster('toad', { w: 1280, h: 720 });
+  m.x = eng.state.player.x + 120;
+  m.y = eng.state.player.y;
+  m.hp = 500;
+
+  let sawTrail = false;
+  let sawSlash = false;
+  let sawBolt = false;
+  for (let i = 0; i < 40; i++) {
+    eng.step(1 / 60, { moveX: 0, moveY: 0 }, { w: 1280, h: 720 });
+    if (eng.state.projectiles.some((p) => p.trail && p.trail.length >= 4)) sawTrail = true;
+    if (eng.state.hitSlashes.length > 0) sawSlash = true;
+    if (eng.state.lightnings.some((l) => l.main?.length >= 6 && l.branches?.length >= 2)) sawBolt = true;
+  }
+  assert.equal(sawTrail, true, '飞剑应持续积累弯曲轨迹 trail');
+  assert.equal(sawSlash, true, '命中妖兽应产出斜向斩痕 hitSlashes');
+  assert.equal(sawBolt, true, '天雷应产出多段锯齿主干与分叉支雷');
+});
+
 console.log(`凡人修仙录 · 实时版 自测（${cases.length} 条）\n`);
 let failed = 0;
 for (const c of cases) {

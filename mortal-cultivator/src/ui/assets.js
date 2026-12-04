@@ -15,6 +15,12 @@ export const HERO_AVATAR_SRC = Object.freeze({
   blade: 'assets/heroes/blade_avatar.webp',
 });
 
+export const HERO_SPRITE_SRC = Object.freeze({
+  sword: 'assets/heroes/sword_sprite.webp',
+  thunder: 'assets/heroes/thunder_sprite.webp',
+  blade: 'assets/heroes/blade_sprite.webp',
+});
+
 export const MONSTER_SRC = Object.freeze({
   wolf: 'assets/monsters/wolf.webp',
   spider: 'assets/monsters/spider.webp',
@@ -35,6 +41,7 @@ export const ALL_ASSET_PATHS = Object.freeze([
   'assets/bg-title.webp',
   ...Object.values(HERO_CARD_SRC),
   ...Object.values(HERO_AVATAR_SRC),
+  ...Object.values(HERO_SPRITE_SRC),
   ...Object.values(MONSTER_SRC),
   ...Object.values(ICON_SRC),
 ]);
@@ -42,6 +49,7 @@ export const ALL_ASSET_PATHS = Object.freeze([
 export function createAssetBank() {
   const monsters = new Map();
   const avatars = new Map();
+  const heroSprites = new Map();
 
   function preload(entries, target) {
     if (typeof Image === 'undefined') return;
@@ -55,6 +63,7 @@ export function createAssetBank() {
 
   preload(MONSTER_SRC, monsters);
   preload(HERO_AVATAR_SRC, avatars);
+  preload(HERO_SPRITE_SRC, heroSprites);
 
   function ready(img) {
     return img && img.complete && img.naturalWidth > 0 ? img : null;
@@ -63,5 +72,6 @@ export function createAssetBank() {
   return {
     getMonster: (type) => ready(monsters.get(type)),
     getAvatar: (heroId) => ready(avatars.get(heroId)),
+    getHeroSprite: (heroId) => ready(heroSprites.get(heroId)),
   };
 }

@@ -23,6 +23,141 @@ export function createRenderer(canvas) {
   bgCanvas.height = WORLD.h;
   buildCourtyardBg(bgCanvas.getContext('2d'));
 
+  // 离屏预绘三阶高精度立体古剑精灵（Lv1-2 青霜灵剑 / Lv3-4 玄冰太虚剑 / Lv5 万剑归宗鎏金仙剑）
+  const swordSprites = [buildSwordSprite(0), buildSwordSprite(1), buildSwordSprite(2)];
+
+  function buildSwordSprite(tier) {
+    const c = document.createElement('canvas');
+    c.width = 180;
+    c.height = 64;
+    const g = c.getContext('2d');
+    const cy = 32;
+
+    const palette =
+      tier === 2
+        ? { glow: 'rgba(245, 201, 106, 0.72)', bladeHi: '#fffbeb', bladeMid: '#fde047', bladeLo: '#b45309', gem: '#67e8f9', tassel: '#fb7185' }
+        : tier === 1
+          ? { glow: 'rgba(56, 189, 248, 0.72)', bladeHi: '#f0fdfa', bladeMid: '#67e8f9', bladeLo: '#0369a1', gem: '#fde047', tassel: '#38bdf8' }
+          : { glow: 'rgba(103, 232, 249, 0.58)', bladeHi: '#ecfeff', bladeMid: '#5eead4', bladeLo: '#0f766e', gem: '#f5c96a', tassel: '#f87171' };
+
+    // 外层剑气辉光
+    g.save();
+    g.shadowColor = palette.glow;
+    g.shadowBlur = 16;
+
+    // 剑刃上半受光面（立体斜面）
+    g.fillStyle = palette.bladeHi;
+    g.beginPath();
+    g.moveTo(172, cy);
+    g.lineTo(140, cy - 9.5);
+    g.lineTo(54, cy - 7);
+    g.lineTo(54, cy);
+    g.closePath();
+    g.fill();
+
+    // 剑刃下半阴影面（深色立体折面）
+    g.fillStyle = palette.bladeLo;
+    g.beginPath();
+    g.moveTo(172, cy);
+    g.lineTo(140, cy + 9.5);
+    g.lineTo(54, cy + 7);
+    g.lineTo(54, cy);
+    g.closePath();
+    g.fill();
+
+    // 中部灵气光晕
+    const midGrad = g.createLinearGradient(54, cy, 170, cy);
+    midGrad.addColorStop(0, palette.bladeMid);
+    midGrad.addColorStop(0.7, palette.bladeHi);
+    midGrad.addColorStop(1, '#ffffff');
+    g.fillStyle = midGrad;
+    g.beginPath();
+    g.moveTo(170, cy);
+    g.lineTo(138, cy - 4.5);
+    g.lineTo(56, cy - 3);
+    g.lineTo(56, cy + 3);
+    g.lineTo(138, cy + 4.5);
+    g.closePath();
+    g.fill();
+    g.restore();
+
+    // 剑脊白炽高光线 + 符文刻点
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 1.6;
+    g.beginPath();
+    g.moveTo(58, cy);
+    g.lineTo(164, cy);
+    g.stroke();
+
+    g.strokeStyle = 'rgba(10, 22, 34, 0.55)';
+    g.lineWidth = 1.1;
+    g.beginPath();
+    g.moveTo(172, cy);
+    g.lineTo(140, cy - 9.5);
+    g.lineTo(54, cy - 7);
+    g.lineTo(54, cy + 7);
+    g.lineTo(140, cy + 9.5);
+    g.closePath();
+    g.stroke();
+
+    // 镂空鎏金云纹剑格
+    const goldGrad = g.createLinearGradient(46, cy - 16, 62, cy + 16);
+    goldGrad.addColorStop(0, '#fef3c7');
+    goldGrad.addColorStop(0.5, '#f5c96a');
+    goldGrad.addColorStop(1, '#92400e');
+    g.fillStyle = goldGrad;
+    g.strokeStyle = '#1e1408';
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.moveTo(60, cy - 5);
+    g.quadraticCurveTo(54, cy - 18, 44, cy - 15);
+    g.quadraticCurveTo(50, cy - 8, 48, cy);
+    g.quadraticCurveTo(50, cy + 8, 44, cy + 15);
+    g.quadraticCurveTo(54, cy + 18, 60, cy + 5);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    // 剑格中央灵玉宝石
+    g.fillStyle = palette.gem;
+    g.beginPath();
+    g.arc(54, cy, 3.6, 0, Math.PI * 2);
+    g.fill();
+
+    // 缠丝剑柄
+    g.fillStyle = '#1e293b';
+    g.fillRect(24, cy - 3.6, 25, 7.2);
+    g.strokeStyle = '#f5c96a';
+    g.lineWidth = 1.2;
+    for (let x = 28; x <= 44; x += 5) {
+      g.beginPath();
+      g.moveTo(x, cy - 3.6);
+      g.lineTo(x + 3, cy + 3.6);
+      g.stroke();
+    }
+
+    // 鎏金剑首与飘逸剑穗
+    g.fillStyle = goldGrad;
+    g.beginPath();
+    g.arc(22, cy, 5, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = '#1e1408';
+    g.lineWidth = 1.2;
+    g.stroke();
+
+    g.strokeStyle = palette.tassel;
+    g.lineWidth = 2.4;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(17, cy);
+    g.quadraticCurveTo(10, cy - 5, 3, cy - 2);
+    g.moveTo(17, cy + 1);
+    g.quadraticCurveTo(9, cy + 5, 4, cy + 4);
+    g.stroke();
+
+    return c;
+  }
+
   function buildCourtyardBg(g) {
     const W = WORLD.w;
     const H = WORLD.h;
@@ -203,93 +338,107 @@ export function createRenderer(canvas) {
   function drawHero(st, x, y, alpha = 1) {
     const p = st.player;
     const h = st.hero;
-    const avatar = assets.getAvatar(h.id);
-    const bob = p.moving ? Math.sin(p.walkPhase) * 2.2 : Math.sin(st.elapsed * 3) * 1.4;
+    const t = st.elapsed;
     const f = p.faceX >= 0 ? 1 : -1;
-    const r = 24;
+    const heroImg = assets.getHeroSprite(h.id);
+    const bob = p.moving ? Math.sin(p.walkPhase) * 3 : Math.sin(t * 3.2) * 2.2;
+    const lean = (p.moving ? 0.06 : 0) + (p.castAnim ?? 0) * 0.09;
 
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(x, y);
 
-    // 脚下柔影与旋转灵气阵环
+    // 1) 地面立体接触投影 + 2.5D 透视旋转仙气阵环 + 脚下御剑/祥云台
     ctx.fillStyle = 'rgba(0, 0, 0, 0.56)';
     ctx.beginPath();
-    ctx.ellipse(0, 22, 26, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 26, 30, 11, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.save();
-    ctx.translate(0, 18);
-    ctx.scale(1, 0.42);
-    ctx.rotate(st.elapsed * 1.3);
+    ctx.translate(0, 22);
+    ctx.scale(1, 0.38);
+    ctx.rotate(t * 1.15);
     ctx.strokeStyle = h.glow;
-    ctx.lineWidth = 2.4;
-    ctx.setLineDash([10, 6]);
+    ctx.lineWidth = 2.6;
+    ctx.setLineDash([14, 8]);
     ctx.beginPath();
-    ctx.arc(0, 0, 32, 0, Math.PI * 2);
+    ctx.arc(0, 0, 38, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
 
-    // 飘逸流光水墨披帛
-    const sway = Math.sin(st.elapsed * 6) * 6;
-    ctx.strokeStyle = h.accent;
-    ctx.lineWidth = 3.2;
-    ctx.lineCap = 'round';
+    // 脚下御风灵云与本命御行巨剑（让 2.5D 厚涂修士有仙人御空腾云质感）
+    const cloudGrad = ctx.createRadialGradient(0, 18 + bob * 0.4, 4, 0, 18 + bob * 0.4, 34);
+    cloudGrad.addColorStop(0, h.glow);
+    cloudGrad.addColorStop(0.55, 'rgba(15, 28, 42, 0.48)');
+    cloudGrad.addColorStop(1, 'rgba(15, 28, 42, 0)');
+    ctx.fillStyle = cloudGrad;
     ctx.beginPath();
-    ctx.moveTo(-f * 14, 2 + bob);
-    ctx.quadraticCurveTo(-f * 28, 8 + sway * 0.6, -f * 34, 18 + sway);
-    ctx.stroke();
-
-    // 玄金太极仙牌（内嵌高精厚涂修士立绘）
-    const cy = -4 + bob;
-    ctx.save();
-    ctx.shadowColor = h.accent;
-    ctx.shadowBlur = 14;
-    ctx.fillStyle = '#121c2c';
-    ctx.beginPath();
-    ctx.arc(0, cy, r + 3, 0, Math.PI * 2);
+    ctx.ellipse(0, 18 + bob * 0.4, 34, 13, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.restore();
 
-    if (avatar) {
+    if (h.id === 'sword') {
       ctx.save();
-      ctx.beginPath();
-      ctx.arc(0, cy, r, 0, Math.PI * 2);
-      ctx.clip();
-      if (f < 0) ctx.scale(-1, 1);
-      if (p.hitFlash > 0) ctx.filter = 'brightness(2.2)';
-      ctx.drawImage(avatar, -r, cy - r, r * 2, r * 2);
-      ctx.filter = 'none';
+      ctx.translate(0, 20 + bob * 0.4);
+      ctx.scale(f, 0.65);
+      ctx.drawImage(swordSprites[1], -36, -11, 72, 22);
       ctx.restore();
-    } else {
-      ctx.fillStyle = p.hitFlash > 0 ? '#ffffff' : h.robeMain;
-      ctx.beginPath();
-      ctx.arc(0, cy, r, 0, Math.PI * 2);
-      ctx.fill();
     }
 
-    // 双层鎏金与青芒外环
-    ctx.strokeStyle = '#f5c96a';
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.arc(0, cy, r + 1.5, 0, Math.PI * 2);
-    ctx.stroke();
+    // 2) 背后双翼悬浮的待发立体仙剑（左右对称展翼，绝不遮挡头部与发冠）
+    if (alpha >= 0.99 && (h.id === 'sword' || (st.treasures.sword ?? 0) > 0)) {
+      const swLv = Math.max(1, st.treasures.sword ?? 1);
+      const wingPairs = swLv >= 4 ? 2 : 1;
+      const sp = swordSprites[swLv >= 5 ? 2 : swLv >= 3 ? 1 : 0];
+      for (let pair = 0; pair < wingPairs; pair++) {
+        for (const side of [-1, 1]) {
+          const hx = side * (28 + pair * 14);
+          const hy = -22 + pair * 8 + Math.sin(t * 4.5 + pair * 1.6 + side) * 3.5;
+          ctx.save();
+          ctx.translate(hx, hy);
+          ctx.rotate(-Math.PI / 2 + side * (0.34 + pair * 0.22));
+          ctx.drawImage(sp, -26, -9, 52, 18);
+          ctx.restore();
+        }
+      }
+    }
 
+    // 3) 2.5D 高精国风厚涂透明修士本体（与六大山海经妖兽 100% 同规格厚涂画风！）
+    ctx.save();
+    ctx.translate(0, -14 + bob);
+    ctx.scale(f, 1);
+    ctx.rotate(lean);
+    if (heroImg) {
+      if (p.hitFlash > 0) ctx.filter = 'brightness(2.2) contrast(1.15)';
+      ctx.drawImage(heroImg, -42, -46, 84, 84);
+      ctx.filter = 'none';
+    } else {
+      ctx.fillStyle = h.robeMain;
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 脚下前层流光云气轻拂衣摆
+    ctx.save();
     ctx.strokeStyle = h.accent;
-    ctx.lineWidth = 1.4;
+    ctx.globalAlpha = alpha * 0.55;
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(0, cy, r + 5, 0, Math.PI * 2);
+    ctx.arc(0, 18 + bob * 0.4, 24, 0.25, Math.PI - 0.25);
     ctx.stroke();
+    ctx.restore();
 
-    // 角色脚下微缩气血条（仅受伤时显示）
+    // 4) 角色脚下微缩气血条（仅受伤时显示）
     if (alpha >= 0.99 && p.hp < p.maxHp) {
-      const bw = 44;
+      const bw = 46;
       const ratio = Math.max(0, p.hp / p.maxHp);
       ctx.fillStyle = 'rgba(6, 10, 18, 0.88)';
-      ctx.fillRect(-bw / 2 - 1, 25, bw + 2, 6);
+      ctx.fillRect(-bw / 2 - 1, 31, bw + 2, 6);
       ctx.fillStyle = ratio > 0.45 ? '#34d399' : '#f87171';
-      ctx.fillRect(-bw / 2, 26, bw * ratio, 4);
+      ctx.fillRect(-bw / 2, 32, bw * ratio, 4);
     }
 
     ctx.restore();
@@ -540,56 +689,145 @@ export function createRenderer(canvas) {
       ctx.restore();
     }
 
-    // 8) 太虚翡翠飞剑（带青光拖尾）
+    // 8) 立体太虚古剑 + 三层弯曲水墨剑虹拖尾
     for (const pr of st.projectiles) {
+      const lv = pr.lv ?? 1;
+      const tier = lv >= 5 ? 2 : lv >= 3 ? 1 : 0;
+      const swordImg = swordSprites[tier];
+      const swLen = tier === 2 ? 70 : tier === 1 ? 62 : 54;
+      const swH = Math.round(swLen * (64 / 180));
+
+      // 8a) 弯曲三层水墨剑虹（按历史轨迹逐段渐粗）
+      const tr = pr.trail;
+      if (tr && tr.length >= 2) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (let i = 1; i < tr.length; i++) {
+          const frac = i / (tr.length - 1);
+          const p0 = tr[i - 1];
+          const p1 = tr[i];
+
+          // 浓墨底弧
+          ctx.strokeStyle = `rgba(6, 10, 18, ${(frac * 0.65).toFixed(3)})`;
+          ctx.lineWidth = 16 * frac;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+
+          // 翡翠青芒 / 鎏金剑虹主尾
+          ctx.strokeStyle =
+            tier === 2
+              ? `rgba(245, 201, 106, ${(frac * 0.82).toFixed(3)})`
+              : `rgba(56, 189, 248, ${(frac * 0.82).toFixed(3)})`;
+          ctx.lineWidth = 8.5 * frac;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+
+          // 白炽剑心细流
+          ctx.strokeStyle = `rgba(240, 253, 250, ${(frac * 0.95).toFixed(3)})`;
+          ctx.lineWidth = 2.6 * frac;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 8b) 预绘高精度立体古剑本体
       ctx.save();
       ctx.translate(pr.x, pr.y);
       ctx.rotate(pr.angle);
-      // 水墨青光尾焰
-      const tail = ctx.createLinearGradient(-34, 0, 8, 0);
-      tail.addColorStop(0, 'rgba(103, 232, 249, 0)');
-      tail.addColorStop(1, 'rgba(103, 232, 249, 0.75)');
-      ctx.strokeStyle = tail;
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(-34, 0);
-      ctx.lineTo(4, 0);
-      ctx.stroke();
-
-      // 剑身
-      ctx.fillStyle = '#cffafe';
-      ctx.beginPath();
-      ctx.moveTo(16, 0);
-      ctx.lineTo(-4, -4.5);
-      ctx.lineTo(-10, 0);
-      ctx.lineTo(-4, 4.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#f5c96a';
-      ctx.fillRect(-10, -5, 2.5, 10);
+      ctx.drawImage(swordImg, -swLen * 0.62, -swH / 2, swLen, swH);
       ctx.restore();
     }
 
-    // 9) 紫霄天雷光柱
+    // 8.5) 命中斜向斩痕与十字剑花爆发
+    for (const hs of st.hitSlashes ?? []) {
+      const a = Math.max(0, hs.life / hs.maxLife);
+      const grow = 1 + (1 - a) * 0.35;
+      ctx.save();
+      ctx.translate(hs.x, hs.y);
+      ctx.rotate(hs.angle);
+      ctx.globalAlpha = a;
+
+      // 墨迹斩口
+      ctx.strokeStyle = 'rgba(5, 8, 16, 0.8)';
+      ctx.lineWidth = 8 * a * hs.scale;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-26 * grow * hs.scale, 0);
+      ctx.lineTo(26 * grow * hs.scale, 0);
+      ctx.stroke();
+
+      // 发光剑气斩痕
+      ctx.strokeStyle = hs.color;
+      ctx.lineWidth = 4 * a * hs.scale;
+      ctx.beginPath();
+      ctx.moveTo(-28 * grow * hs.scale, 0);
+      ctx.lineTo(28 * grow * hs.scale, 0);
+      ctx.stroke();
+
+      // 炽白十字剑花星芒
+      ctx.fillStyle = '#ffffff';
+      const star = 11 * a * hs.scale;
+      ctx.beginPath();
+      ctx.moveTo(0, -star);
+      ctx.lineTo(star * 0.25, -star * 0.25);
+      ctx.lineTo(star, 0);
+      ctx.lineTo(star * 0.25, star * 0.25);
+      ctx.lineTo(0, star);
+      ctx.lineTo(-star * 0.25, star * 0.25);
+      ctx.lineTo(-star, 0);
+      ctx.lineTo(-star * 0.25, -star * 0.25);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 9) 多段分叉紫霄天雷
     for (const ln of st.lightnings) {
       const a = Math.max(0, ln.life / ln.maxLife);
+      const mainPts = ln.main ?? [{ x: ln.x, y: ln.y - 320 }, { x: ln.x, y: ln.y }];
+      const branches = ln.branches ?? [];
+
+      const drawBolt = (pts, width, col) => {
+        if (pts.length < 2) return;
+        ctx.strokeStyle = col;
+        ctx.lineWidth = width;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+      };
+
       ctx.save();
-      ctx.strokeStyle = `rgba(192, 132, 252, ${(a * 0.95).toFixed(3)})`;
-      ctx.lineWidth = 10 * a;
-      ctx.beginPath();
-      ctx.moveTo(ln.x + (Math.random() - 0.5) * 16, ln.y - 320);
-      ctx.lineTo(ln.x + (Math.random() - 0.5) * 28, ln.y - 160);
-      ctx.lineTo(ln.x, ln.y);
-      ctx.stroke();
-
-      ctx.strokeStyle = `rgba(254, 249, 195, ${a.toFixed(3)})`;
-      ctx.lineWidth = 3.5 * a;
-      ctx.stroke();
-
-      ctx.fillStyle = `rgba(192, 132, 252, ${(a * 0.25).toFixed(3)})`;
+      // 落雷地面电域焦光
+      const rg = ctx.createRadialGradient(ln.x, ln.y, 4, ln.x, ln.y, ln.radius);
+      rg.addColorStop(0, `rgba(245, 208, 254, ${(a * 0.55).toFixed(3)})`);
+      rg.addColorStop(0.55, `rgba(168, 85, 247, ${(a * 0.28).toFixed(3)})`);
+      rg.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = rg;
       ctx.beginPath();
       ctx.arc(ln.x, ln.y, ln.radius, 0, Math.PI * 2);
       ctx.fill();
+
+      // 主雷干三层辉光
+      drawBolt(mainPts, 16 * a, `rgba(168, 85, 247, ${(a * 0.45).toFixed(3)})`);
+      drawBolt(mainPts, 7 * a, `rgba(216, 180, 254, ${(a * 0.92).toFixed(3)})`);
+      drawBolt(mainPts, 2.8 * a, `rgba(255, 251, 235, ${a.toFixed(3)})`);
+
+      // 锯齿分叉支雷
+      for (const br of branches) {
+        drawBolt(br, 6 * a, `rgba(168, 85, 247, ${(a * 0.5).toFixed(3)})`);
+        drawBolt(br, 2.2 * a, `rgba(245, 243, 255, ${(a * 0.9).toFixed(3)})`);
+      }
       ctx.restore();
     }
 
