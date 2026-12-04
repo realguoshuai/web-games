@@ -3,10 +3,11 @@
  * 覆盖 事件总线 / 可复现随机 / 状态机 / 状态仓库 / 配置自洽 / 静态引用 / 零 DOM 依赖。
  */
 
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { assert, ROOT, test } from '../harness.mjs';
 import * as config from '../../src/config.js';
+import { ALL_ASSET_PATHS } from '../../src/ui/assets.js';
 import { createBus } from '../../src/core/events.js';
 import { createRng, normalizeSeed } from '../../src/core/rng.js';
 import { createFsm, PREVIOUS } from '../../src/core/fsm.js';
@@ -585,5 +586,26 @@ test('B1-15', 'style.css 中 .confirm-bar 等可隐藏 flex 容器必须遵守 [
   assert.ok(
     hasGlobalHidden || hasConfirmHidden,
     'style.css 必须保证 .confirm-bar[hidden] 真正隐藏（避免桌面端常驻幽灵确认条）',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/* B1-16 美术资产清单完整性、相对路径约束与轻量化体积预算              */
+/* ------------------------------------------------------------------ */
+
+test('B1-16', '美术资产清单全部存在、仅用相对路径且总包小于 700 KB', () => {
+  assert.ok(ALL_ASSET_PATHS.length >= 20, '美术资产清单不应为空');
+  let totalBytes = 0;
+  for (const rel of ALL_ASSET_PATHS) {
+    assert.ok(!rel.startsWith('/') && !rel.startsWith('http'), `资产必须使用相对路径：${rel}`);
+    const full = resolve(ROOT, rel);
+    assert.ok(existsSync(full), `缺少美术资产文件：${rel}`);
+    const size = statSync(full).size;
+    assert.ok(size > 100, `资产文件异常过小：${rel}`);
+    totalBytes += size;
+  }
+  assert.ok(
+    totalBytes <= 700 * 1024,
+    `入库美术总包超标：${(totalBytes / 1024).toFixed(1)} KB > 700 KB`,
   );
 });

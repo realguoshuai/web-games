@@ -11,9 +11,8 @@
  *
  * 性能：
  *   - 仅在 dirty 时重绘，静止画面 0 CPU；
- *   - 布局计算 layoutBoard(b) 与画布尺寸 resize() 解耦：开局 / 跨层 / 读档 / 窗口变化均必重算居中与安全边距。
- *
- * 不使用任何图片资源，纯 Canvas 2D 矢量绘制。
+ *   - 布局计算 layoutBoard(b) 与画布尺寸 resize() 解耦：开局 / 跨层 / 读档 / 窗口变化均必重算居中与安全边距；
+ *   - 地形贴图与战术头像异步加载完成后自动刷新离屏缓存，未加载前保持矢量绘制无闪烁。
  */
 
 import { CFG, TILE, TEAM, AI_STATE, COVER } from '../config.js';
@@ -21,6 +20,7 @@ import { computeVisible } from '../game/vision.js';
 import { coverAround } from '../game/cover.js';
 import { chebyshev } from '../game/grid.js';
 import { getWeapon } from '../game/weapons.js';
+import { createAssetBank } from './assets.js';
 
 const COLORS = {
   bgDeep: '#0b1017',
@@ -96,6 +96,14 @@ export function createRenderer(canvas, { store, engine }) {
   /** 离屏地形层 */
   const terrain = document.createElement('canvas');
   const tctx = terrain.getContext('2d');
+
+  /** 视觉贴图与角色头像缓存池（加载完自动触发重绘） */
+  const assets = createAssetBank({
+    onUpdate: () => {
+      state.terrainKey = '';
+      requestRender();
+    },
+  });
 
   const state = {
     cssW: 0,
@@ -378,86 +386,93 @@ export function createRenderer(canvas, { store, engine }) {
       tctx.restore();
     }
 
-    // 逐格地形绘制
+    // 逐格地形绘制（优先使用写实俯视贴图，加载前自动以矢量绘制兜底）
+    const floorImg = assets.getTile('floor');
+    const rubbleImg = assets.getTile('rubble');
+    const wallImg = assets.getTile('wall');
+    const halfImg = assets.getTile('half_cover');
+    const fullImg = assets.getTile('full_cover');
+
     for (let y = 0; y < b.h; y++) {
       for (let x = 0; x < b.w; x++) {
         const px = ox + x * size;
         const py = oy + y * size;
         const tile = b.tiles[y * b.w + x];
 
-        // 地板：微对比度战术地砖 + 暗缝
-        tctx.fillStyle = (x + y) % 2 === 0 ? COLORS.floorA : COLORS.floorB;
-        tctx.fillRect(px, py, size, size);
+        // 地板：混凝土地砖贴图 + 微暗战术色调（保持高亮层与棋子高对比）
+        if (tile === TILE.RUBBLE && rubbleImg) {
+          tctx.drawImage(rubbleImg, px, py, size, size);
+          tctx.fillStyle = 'rgba(9, 15, 24, 0.24)';
+          tctx.fillRect(px, py, size, size);
+        } else if (floorImg) {
+          tctx.drawImage(floorImg, px, py, size, size);
+          tctx.fillStyle = (x + y) % 2 === 0 ? 'rgba(9, 15, 24, 0.26)' : 'rgba(9, 15, 24, 0.34)';
+          tctx.fillRect(px, py, size, size);
+        } else {
+          tctx.fillStyle = (x + y) % 2 === 0 ? COLORS.floorA : COLORS.floorB;
+          tctx.fillRect(px, py, size, size);
+        }
         tctx.strokeStyle = COLORS.floorSeam;
         tctx.lineWidth = 1;
         tctx.strokeRect(px + 0.5, py + 0.5, size - 1, size - 1);
 
-        // 极细地砖角落定位点
-        if (tile === TILE.FLOOR && (x * 7 + y * 13) % 5 === 0) {
-          tctx.fillStyle = 'rgba(148, 174, 206, 0.08)';
-          tctx.fillRect(px + 3, py + 3, 2, 2);
-          tctx.fillRect(px + size - 5, py + size - 5, 2, 2);
-        }
-
         if (tile === TILE.WALL) {
-          // 立体高墙：暗底阴影 + 斜立面 + 亮顶盖 + 斜向暗纹
-          tctx.fillStyle = COLORS.wallSide;
-          tctx.fillRect(px + 1, py + 1, size - 2, size - 2);
-          tctx.fillStyle = COLORS.wallFace;
-          tctx.fillRect(px + 2, py + 2, size - 4, size * 0.84);
-          tctx.fillStyle = COLORS.wallTop;
-          tctx.fillRect(px + size * 0.08, py + size * 0.06, size * 0.84, size * 0.58);
-          tctx.fillStyle = COLORS.wallHi;
-          tctx.fillRect(px + size * 0.08, py + size * 0.06, size * 0.84, Math.max(2, size * 0.06));
+          if (wallImg) {
+            tctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+            tctx.fillRect(px + 2, py + 4, size - 2, size - 2);
+            tctx.drawImage(wallImg, px, py, size, size);
+          } else {
+            tctx.fillStyle = COLORS.wallSide;
+            tctx.fillRect(px + 1, py + 1, size - 2, size - 2);
+            tctx.fillStyle = COLORS.wallFace;
+            tctx.fillRect(px + 2, py + 2, size - 4, size * 0.84);
+            tctx.fillStyle = COLORS.wallTop;
+            tctx.fillRect(px + size * 0.08, py + size * 0.06, size * 0.84, size * 0.58);
+            tctx.fillStyle = COLORS.wallHi;
+            tctx.fillRect(px + size * 0.08, py + size * 0.06, size * 0.84, Math.max(2, size * 0.06));
+          }
         } else if (tile === TILE.FULL_COVER) {
-          // 重型战术货箱（全掩体，挡视线）
-          tctx.fillStyle = 'rgba(0,0,0,0.42)';
-          roundRect(tctx, px + size * 0.12, py + size * 0.2, size * 0.8, size * 0.74, size * 0.08);
-          tctx.fill();
-
-          tctx.fillStyle = COLORS.fullBase;
-          roundRect(tctx, px + size * 0.09, py + size * 0.12, size * 0.82, size * 0.76, size * 0.08);
-          tctx.fill();
-
-          tctx.fillStyle = COLORS.fullBody;
-          roundRect(tctx, px + size * 0.12, py + size * 0.14, size * 0.76, size * 0.62, size * 0.06);
-          tctx.fill();
-
-          tctx.fillStyle = COLORS.fullTop;
-          roundRect(tctx, px + size * 0.16, py + size * 0.18, size * 0.68, size * 0.36, size * 0.05);
-          tctx.fill();
-
-          // 货箱加强筋
-          tctx.strokeStyle = COLORS.fullRib;
-          tctx.lineWidth = Math.max(1.5, size * 0.04);
-          tctx.beginPath();
-          tctx.moveTo(px + size * 0.36, py + size * 0.2);
-          tctx.lineTo(px + size * 0.36, py + size * 0.72);
-          tctx.moveTo(px + size * 0.64, py + size * 0.2);
-          tctx.lineTo(px + size * 0.64, py + size * 0.72);
-          tctx.stroke();
+          if (fullImg) {
+            const pad = size * 0.04;
+            tctx.fillStyle = 'rgba(0, 0, 0, 0.44)';
+            roundRect(tctx, px + size * 0.1, py + size * 0.18, size * 0.82, size * 0.72, size * 0.08);
+            tctx.fill();
+            tctx.drawImage(fullImg, px + pad, py + pad, size - pad * 2, size - pad * 2);
+          } else {
+            tctx.fillStyle = 'rgba(0,0,0,0.42)';
+            roundRect(tctx, px + size * 0.12, py + size * 0.2, size * 0.8, size * 0.74, size * 0.08);
+            tctx.fill();
+            tctx.fillStyle = COLORS.fullBase;
+            roundRect(tctx, px + size * 0.09, py + size * 0.12, size * 0.82, size * 0.76, size * 0.08);
+            tctx.fill();
+            tctx.fillStyle = COLORS.fullBody;
+            roundRect(tctx, px + size * 0.12, py + size * 0.14, size * 0.76, size * 0.62, size * 0.06);
+            tctx.fill();
+            tctx.fillStyle = COLORS.fullTop;
+            roundRect(tctx, px + size * 0.16, py + size * 0.18, size * 0.68, size * 0.36, size * 0.05);
+            tctx.fill();
+          }
         } else if (tile === TILE.HALF_COVER) {
-          // 双层战术沙袋堆（半掩体，不挡视线）
-          tctx.fillStyle = 'rgba(0,0,0,0.38)';
-          roundRect(tctx, px + size * 0.12, py + size * 0.52, size * 0.78, size * 0.36, size * 0.12);
-          tctx.fill();
-
-          // 底层两袋
-          tctx.fillStyle = COLORS.halfDark;
-          roundRect(tctx, px + size * 0.1, py + size * 0.5, size * 0.42, size * 0.32, size * 0.12);
-          tctx.fill();
-          roundRect(tctx, px + size * 0.48, py + size * 0.5, size * 0.42, size * 0.32, size * 0.12);
-          tctx.fill();
-
-          // 上层居中沙袋 + 高光
-          tctx.fillStyle = COLORS.halfMid;
-          roundRect(tctx, px + size * 0.18, py + size * 0.34, size * 0.64, size * 0.3, size * 0.12);
-          tctx.fill();
-          tctx.fillStyle = COLORS.halfTop;
-          roundRect(tctx, px + size * 0.24, py + size * 0.38, size * 0.52, size * 0.1, size * 0.05);
-          tctx.fill();
-        } else if (tile === TILE.RUBBLE) {
-          // 碎石地形（多角石块）
+          if (halfImg) {
+            const pad = size * 0.04;
+            tctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+            roundRect(tctx, px + size * 0.1, py + size * 0.28, size * 0.82, size * 0.56, size * 0.12);
+            tctx.fill();
+            tctx.drawImage(halfImg, px + pad, py + pad, size - pad * 2, size - pad * 2);
+          } else {
+            tctx.fillStyle = 'rgba(0,0,0,0.38)';
+            roundRect(tctx, px + size * 0.12, py + size * 0.52, size * 0.78, size * 0.36, size * 0.12);
+            tctx.fill();
+            tctx.fillStyle = COLORS.halfDark;
+            roundRect(tctx, px + size * 0.1, py + size * 0.5, size * 0.42, size * 0.32, size * 0.12);
+            tctx.fill();
+            roundRect(tctx, px + size * 0.48, py + size * 0.5, size * 0.42, size * 0.32, size * 0.12);
+            tctx.fill();
+            tctx.fillStyle = COLORS.halfMid;
+            roundRect(tctx, px + size * 0.18, py + size * 0.34, size * 0.64, size * 0.3, size * 0.12);
+            tctx.fill();
+          }
+        } else if (tile === TILE.RUBBLE && !rubbleImg) {
           const stones = [
             [0.24, 0.3, 0.11, COLORS.rubbleDark],
             [0.64, 0.34, 0.09, COLORS.rubbleLight],
@@ -476,66 +491,58 @@ export function createRenderer(canvas, { store, engine }) {
     }
 
     // 撤离区
+    const extractImg = assets.getTile('extract');
     if (b.extraction) {
       for (const c of b.extraction) {
         const px = ox + c.x * size;
         const py = oy + c.y * size;
-        tctx.fillStyle = COLORS.extractionBg;
-        tctx.fillRect(px + 2, py + 2, size - 4, size - 4);
-        tctx.strokeStyle = COLORS.extraction;
-        tctx.lineWidth = 2;
-        tctx.setLineDash([5, 3]);
-        tctx.strokeRect(px + 3, py + 3, size - 6, size - 6);
-        tctx.setLineDash([]);
-
-        // 双向上箭头撤离标
-        tctx.strokeStyle = COLORS.extraction;
-        tctx.lineWidth = Math.max(2, size * 0.06);
-        tctx.lineCap = 'round';
-        tctx.lineJoin = 'round';
-        for (const dy of [-0.07, 0.12]) {
-          tctx.beginPath();
-          tctx.moveTo(px + size * 0.32, py + size * (0.5 + dy));
-          tctx.lineTo(px + size * 0.5, py + size * (0.34 + dy));
-          tctx.lineTo(px + size * 0.68, py + size * (0.5 + dy));
-          tctx.stroke();
+        if (extractImg) {
+          tctx.drawImage(extractImg, px + 1, py + 1, size - 2, size - 2);
+        } else {
+          tctx.fillStyle = COLORS.extractionBg;
+          tctx.fillRect(px + 2, py + 2, size - 4, size - 4);
+          tctx.strokeStyle = COLORS.extraction;
+          tctx.lineWidth = 2;
+          tctx.setLineDash([5, 3]);
+          tctx.strokeRect(px + 3, py + 3, size - 6, size - 6);
+          tctx.setLineDash([]);
         }
       }
     }
 
-    // 补给箱（更精致的战术箱样式）
+    // 补给箱
+    const medkitImg = assets.getTile('medkit');
+    const ammoImg = assets.getTile('ammo');
     for (const s of b.supply) {
       if (s.taken) continue;
       const { px, py } = cellCenter(s.x, s.y);
-      const box = size * 0.52;
+      const spImg = s.kind === 'medkit' ? medkitImg : ammoImg;
 
       tctx.save();
-      tctx.fillStyle = 'rgba(0,0,0,0.4)';
-      roundRect(tctx, px - box / 2 + 1, py - box / 2 + 3, box, box, size * 0.09);
-      tctx.fill();
-
-      if (s.kind === 'medkit') {
-        tctx.fillStyle = COLORS.medkitBg;
-        roundRect(tctx, px - box / 2, py - box / 2, box, box, size * 0.09);
+      if (spImg) {
+        const spSize = size * 0.8;
+        tctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+        roundRect(tctx, px - spSize * 0.38, py - spSize * 0.24, spSize * 0.76, spSize * 0.54, size * 0.08);
         tctx.fill();
-        tctx.strokeStyle = '#cbd5e1';
-        tctx.lineWidth = 1;
-        tctx.stroke();
-
-        const cr = box * 0.34;
-        const th = box * 0.22;
-        tctx.fillStyle = COLORS.medkitCross;
-        tctx.fillRect(px - th / 2, py - cr, th, cr * 2);
-        tctx.fillRect(px - cr, py - th / 2, cr * 2, th);
+        tctx.drawImage(spImg, px - spSize / 2, py - spSize / 2, spSize, spSize);
       } else {
-        tctx.fillStyle = COLORS.ammoBg;
-        roundRect(tctx, px - box / 2, py - box / 2, box, box, size * 0.09);
+        const box = size * 0.52;
+        tctx.fillStyle = 'rgba(0,0,0,0.4)';
+        roundRect(tctx, px - box / 2 + 1, py - box / 2 + 3, box, box, size * 0.09);
         tctx.fill();
-        tctx.fillStyle = COLORS.ammoTop;
-        const barW = box * 0.16;
-        const barH = box * 0.54;
-        for (const dx of [-0.26, 0, 0.26]) {
-          tctx.fillRect(px + box * dx - barW / 2, py - barH / 2, barW, barH);
+        if (s.kind === 'medkit') {
+          tctx.fillStyle = COLORS.medkitBg;
+          roundRect(tctx, px - box / 2, py - box / 2, box, box, size * 0.09);
+          tctx.fill();
+          const cr = box * 0.34;
+          const th = box * 0.22;
+          tctx.fillStyle = COLORS.medkitCross;
+          tctx.fillRect(px - th / 2, py - cr, th, cr * 2);
+          tctx.fillRect(px - cr, py - th / 2, cr * 2, th);
+        } else {
+          tctx.fillStyle = COLORS.ammoBg;
+          roundRect(tctx, px - box / 2, py - box / 2, box, box, size * 0.09);
+          tctx.fill();
         }
       }
       tctx.restore();
@@ -856,63 +863,79 @@ export function createRenderer(canvas, { store, engine }) {
       const hp = state.overrides.hp.get(u.id) ?? u.hp;
       const alpha = state.overrides.alpha.get(u.id) ?? 1;
       const isPlayer = u.team === TEAM.PLAYER;
-      const r = size * 0.31;
+      const r = size * 0.35;
+      const cy = py - size * 0.04;
+      const portraitImg = assets.getPortrait(u.kind);
 
       ctx.save();
       ctx.globalAlpha = alpha;
 
       // 地面柔影
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.54)';
       ctx.beginPath();
-      ctx.ellipse?.(px, py + r * 0.72, r * 1.05, r * 0.42, 0, 0, Math.PI * 2);
+      ctx.ellipse?.(px, cy + r * 0.78, r * 1.04, r * 0.4, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 选中单位高亮战术环
+      // 选中单位发光战术光环
       if (isPlayer && t.selectedUnitId === u.id && u.alive) {
-        ctx.strokeStyle = 'rgba(147, 197, 253, 0.35)';
-        ctx.lineWidth = Math.max(4, size * 0.09);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.38)';
+        ctx.lineWidth = Math.max(4.5, size * 0.1);
         ctx.beginPath();
-        ctx.arc(px, py, r + size * 0.08, 0, Math.PI * 2);
+        ctx.arc(px, cy, r + size * 0.06, 0, Math.PI * 2);
         ctx.stroke();
 
-        ctx.strokeStyle = '#ffffff';
+        ctx.strokeStyle = '#e0f2fe';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(px, py, r + size * 0.08, 0, Math.PI * 2);
+        ctx.arc(px, cy, r + size * 0.06, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      // 战术圆盘主体
-      const bodyColor = isPlayer ? COLORS.player : u.elite ? COLORS.elite : COLORS.enemy;
-      const rimColor = isPlayer ? COLORS.playerRim : u.elite ? COLORS.eliteRim : COLORS.enemyRim;
+      // 战术头像圆兵牌（高对比蓝/红/金阵营环）
+      const ringColor = isPlayer ? '#38bdf8' : u.elite ? '#fbbf24' : '#ef4444';
+      const darkRim = isPlayer ? '#0c4a6e' : u.elite ? '#78350f' : '#7f1d1d';
 
-      ctx.fillStyle = rimColor;
+      ctx.fillStyle = darkRim;
       ctx.beginPath();
-      ctx.arc(px, py, r * 1.08, 0, Math.PI * 2);
+      ctx.arc(px, cy, r * 1.06, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = bodyColor;
+      if (portraitImg) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(px, cy, r * 0.94, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(portraitImg, px - r * 0.96, cy - r * 0.96, r * 1.92, r * 1.92);
+        ctx.restore();
+      } else {
+        const bodyColor = isPlayer ? COLORS.player : u.elite ? COLORS.elite : COLORS.enemy;
+        ctx.fillStyle = bodyColor;
+        ctx.beginPath();
+        ctx.arc(px, cy, r * 0.94, 0, Math.PI * 2);
+        ctx.fill();
+        drawUnitIcon(ctx, u.kind, px, cy, r * 0.82);
+      }
+
+      ctx.strokeStyle = ringColor;
+      ctx.lineWidth = Math.max(2, size * 0.048);
       ctx.beginPath();
-      ctx.arc(px, py - size * 0.02, r * 0.94, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(px, cy, r * 0.98, 0, Math.PI * 2);
+      ctx.stroke();
 
       // 精英外金环
       if (!isPlayer && u.elite) {
         ctx.strokeStyle = '#fef08a';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.arc(px, py, r * 1.18, 0, Math.PI * 2);
+        ctx.arc(px, cy, r * 1.15, 0, Math.PI * 2);
         ctx.stroke();
       }
 
-      // 职业/兵种矢量徽章
-      drawUnitIcon(ctx, u.kind, px, py - size * 0.02, r * 0.85);
-
       // 行动点耗尽：压暗提示
       if (isPlayer && u.alive && u.ap <= 0) {
-        ctx.fillStyle = 'rgba(8, 12, 18, 0.52)';
+        ctx.fillStyle = 'rgba(8, 12, 18, 0.56)';
         ctx.beginPath();
-        ctx.arc(px, py, r * 1.08, 0, Math.PI * 2);
+        ctx.arc(px, cy, r * 1.04, 0, Math.PI * 2);
         ctx.fill();
       }
 

@@ -21,13 +21,13 @@ const TUTORIAL_HTML = `
 
   <h3>战场图例速查</h3>
   <div class="legend-grid">
-    <div class="legend-item"><span class="legend-swatch legend-swatch--ally"></span><span><b>蓝圆标</b>：我方队员</span></div>
-    <div class="legend-item"><span class="legend-swatch legend-swatch--enemy"></span><span><b>红菱形</b>：敌方单位</span></div>
+    <div class="legend-item"><img class="legend-img legend-img--ally" src="assets/portraits/assault.webp" alt=""><span><b>蓝环头像</b>：我方队员</span></div>
+    <div class="legend-item"><img class="legend-img legend-img--enemy" src="assets/portraits/grunt.webp" alt=""><span><b>红环头像</b>：敌方单位</span></div>
     <div class="legend-item"><span class="legend-swatch legend-swatch--reach"></span><span><b>蓝虚线格</b>：剩余 AP 可走</span></div>
-    <div class="legend-item"><span class="legend-swatch legend-swatch--half"></span><span><b>沙袋</b>：半掩体（被击 −20%）</span></div>
-    <div class="legend-item"><span class="legend-swatch legend-swatch--full"></span><span><b>重型货箱/高墙</b>：全掩体（−40% 且挡视线）</span></div>
-    <div class="legend-item"><span class="legend-swatch legend-swatch--rubble"></span><span><b>碎石</b>：可走，每格多花 0.5 AP</span></div>
-    <div class="legend-item"><span class="legend-swatch legend-swatch--medkit"></span><span><b>红十字箱</b>：踩上去立刻回血</span></div>
+    <div class="legend-item"><img class="legend-img" src="assets/tiles/half_cover.webp" alt=""><span><b>沙袋</b>：半掩体（被击 −20%）</span></div>
+    <div class="legend-item"><img class="legend-img" src="assets/tiles/full_cover.webp" alt=""><span><b>重型钢箱/高墙</b>：全掩体（−40% 且挡视线）</span></div>
+    <div class="legend-item"><img class="legend-img" src="assets/tiles/rubble.webp" alt=""><span><b>碎石</b>：可走，每格多花 0.5 AP</span></div>
+    <div class="legend-item"><img class="legend-img" src="assets/tiles/medkit.webp" alt=""><span><b>医疗补给箱</b>：踩上去立刻回血</span></div>
     <div class="legend-item"><span class="legend-swatch legend-swatch--fog"></span><span><b>纯黑格</b>：战争迷雾（无视野）</span></div>
   </div>
 

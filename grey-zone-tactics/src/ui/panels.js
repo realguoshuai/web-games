@@ -10,6 +10,7 @@ import { getWeapon } from '../game/weapons.js';
 import { getSkill } from '../game/skills.js';
 import { apText } from '../game/turn.js';
 import { STATUS } from '../game/units.js';
+import { portraitUrl } from './assets.js';
 
 export function createPanels({ store }) {
   const el = document.getElementById('panel-unit');
@@ -74,17 +75,31 @@ export function createPanels({ store }) {
     el.hidden = false;
     el.textContent = '';
 
-    // 标题 + 阵营胶囊
+    // 战术档案头部：角色立绘头像 + 名称 + 阵营胶囊
+    const isPlayer = unit.team === TEAM.PLAYER;
     const head = document.createElement('div');
     head.className = 'panel__head';
+
+    const pSrc = portraitUrl(unit.kind);
+    if (pSrc) {
+      const portrait = document.createElement('img');
+      portrait.className = `panel__portrait ${isPlayer ? 'panel__portrait--player' : unit.elite ? 'panel__portrait--elite' : 'panel__portrait--enemy'}`;
+      portrait.src = pSrc;
+      portrait.alt = unit.name;
+      portrait.decoding = 'async';
+      head.append(portrait);
+    }
+
+    const identity = document.createElement('div');
+    identity.className = 'panel__identity';
     const name = document.createElement('h3');
     name.className = 'panel__name';
     name.textContent = unit.name;
     const tag = document.createElement('span');
-    const isPlayer = unit.team === TEAM.PLAYER;
-    tag.className = `panel__tag ${isPlayer ? 'panel__tag--player' : 'panel__tag--enemy'}`;
-    tag.textContent = isPlayer ? '友军' : unit.elite ? '精英' : '敌军';
-    head.append(name, tag);
+    tag.className = `panel__tag ${isPlayer ? 'panel__tag--player' : unit.elite ? 'panel__tag--elite' : 'panel__tag--enemy'}`;
+    tag.textContent = isPlayer ? '友军特勤' : unit.elite ? '精英敌军' : '敌方单位';
+    identity.append(name, tag);
+    head.append(identity);
     el.append(head);
 
     // 血量与 AP 可视化进度条

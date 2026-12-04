@@ -11,6 +11,7 @@ import { TEAM, OBJECTIVE, INPUT_MODE, BATTLE_PHASE } from '../config.js';
 import { getSkill } from '../game/skills.js';
 import { getWeapon } from '../game/weapons.js';
 import { apText } from '../game/turn.js';
+import { portraitUrl, iconUrl } from './assets.js';
 
 const SKILL_KEYS = ['Q', 'W', 'E'];
 
@@ -91,6 +92,19 @@ export function createHud({ store, input, hooks = {} }) {
       btn.setAttribute('aria-selected', String(isSelected));
       btn.dataset.unitId = String(u.id);
 
+      const pSrc = portraitUrl(u.kind);
+      if (pSrc) {
+        const avatar = document.createElement('img');
+        avatar.className = 'roster__avatar';
+        avatar.src = pSrc;
+        avatar.alt = u.name;
+        avatar.decoding = 'async';
+        btn.append(avatar);
+      }
+
+      const info = document.createElement('div');
+      info.className = 'roster__info';
+
       const name = document.createElement('span');
       name.className = 'roster__name';
       name.textContent = `${i + 1} ${u.name}`;
@@ -119,7 +133,8 @@ export function createHud({ store, input, hooks = {} }) {
       apBar.append(apFill);
 
       bars.append(hpBar, apBar);
-      btn.append(name, meta, bars);
+      info.append(name, meta, bars);
+      btn.append(info);
       btn.addEventListener('click', () => input.selectUnit(u.id));
       elRoster.append(btn);
     });
@@ -144,21 +159,36 @@ export function createHud({ store, input, hooks = {} }) {
       key.className = 'skill-btn__key';
       key.textContent = SKILL_KEYS[i] ?? '';
 
+      const iSrc = iconUrl(skill.id);
+      if (iSrc) {
+        const icon = document.createElement('img');
+        icon.className = 'skill-btn__icon';
+        icon.src = iSrc;
+        icon.alt = '';
+        icon.decoding = 'async';
+        btn.append(icon);
+      }
+
+      const body = document.createElement('span');
+      body.className = 'skill-btn__body';
+
       const label = document.createElement('span');
+      label.className = 'skill-btn__label';
       label.textContent = skill.name;
 
       const cost = document.createElement('span');
       cost.className = 'skill-btn__cost';
       cost.textContent = `${apText(skill.apCost)} AP`;
 
-      btn.append(key, label, cost);
-
+      body.append(label, cost);
       if (entry.cd > 0) {
         const cd = document.createElement('span');
         cd.className = 'skill-btn__cd';
         cd.textContent = `冷却 ${entry.cd}`;
-        btn.append(cd);
+        body.append(cd);
       }
+
+      btn.append(key, body);
 
       btn.title = skill.desc;
       btn.addEventListener('click', () => input.startSkillMode(skill.id));
