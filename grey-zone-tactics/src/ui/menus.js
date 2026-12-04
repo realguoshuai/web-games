@@ -12,36 +12,40 @@ import { CFG, REASON_TEXT } from '../config.js';
 /** 玩法说明正文（纯静态内容） */
 const TUTORIAL_HTML = `
 <div class="prose">
-  <h3>目标</h3>
-  <p>每层任务二选一：<b>消灭所有敌人</b>，或<b>全员抵达撤离区</b>。胜利后三选一强化，进入下一层，敌人会变多变强。</p>
+  <h3>10 秒上手流程</h3>
+  <ol>
+    <li>每回合你控制 <b>3 名蓝色队员</b>（点左下角卡片或按 <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 切换），每人 <b>6 AP</b>。</li>
+    <li>点<b>蓝色虚线格</b>移动贴近掩体，留够 AP 后<b>直接左键点红框敌人开火</b>（或按 <kbd>Q</kbd><kbd>W</kbd> 放技能）。</li>
+    <li>3 人都用完行动点后，点右下角<b>「结束回合」</b>（或按 <kbd>Space</kbd>）轮到敌人行动。</li>
+  </ol>
 
-  <h3>回合与行动点</h3>
+  <h3>战场图例速查</h3>
+  <div class="legend-grid">
+    <div class="legend-item"><span class="legend-swatch legend-swatch--ally"></span><span><b>蓝圆标</b>：我方队员</span></div>
+    <div class="legend-item"><span class="legend-swatch legend-swatch--enemy"></span><span><b>红菱形</b>：敌方单位</span></div>
+    <div class="legend-item"><span class="legend-swatch legend-swatch--reach"></span><span><b>蓝虚线格</b>：剩余 AP 可走</span></div>
+    <div class="legend-item"><span class="legend-swatch legend-swatch--half"></span><span><b>沙袋</b>：半掩体（被击 −20%）</span></div>
+    <div class="legend-item"><span class="legend-swatch legend-swatch--full"></span><span><b>重型货箱/高墙</b>：全掩体（−40% 且挡视线）</span></div>
+    <div class="legend-item"><span class="legend-swatch legend-swatch--rubble"></span><span><b>碎石</b>：可走，每格多花 0.5 AP</span></div>
+    <div class="legend-item"><span class="legend-swatch legend-swatch--medkit"></span><span><b>红十字箱</b>：踩上去立刻回血</span></div>
+    <div class="legend-item"><span class="legend-swatch legend-swatch--fog"></span><span><b>纯黑格</b>：战争迷雾（无视野）</span></div>
+  </div>
+
+  <h3>目标与成长</h3>
+  <p>每层任务二选一：<b>消灭所有敌人</b>，或<b>全员抵达撤离区</b>。胜利后三选一强化，进入下一层（共 10 层）。</p>
+
+  <h3>行动点（AP）与掩体</h3>
   <ul>
-    <li>己方回合内可自由切换 3 名单位，每名单位每回合 6 点行动点（AP）。</li>
-    <li>移动：正交 1 AP，斜向 1.5 AP，碎石格更贵。</li>
-    <li>攻击与技能各有 AP 消耗；技能还有冷却回合。</li>
-    <li>移动后只要还没攻击/用技能，可以<b>撤销</b>。</li>
+    <li>移动：正交 1 AP，斜向 1.5 AP；攻击：步枪/霰弹 2 AP，狙击步枪 3 AP（狙击移动后命中 −20%）。</li>
+    <li>移动后只要还没开火/用技能/拾补给，可随时按 <kbd>Z</kbd> 或点顶部<b>「撤销」</b>反悔。</li>
+    <li>绕到敌人侧面让掩体失效（<b>侧袭</b>）：不吃掩体减命中，且暴击率大幅提高。</li>
+    <li>鼠标悬停在任意格子上，左侧面板会自动显示该地形或敌人的详细数据。</li>
   </ul>
 
-  <h3>视线与掩体</h3>
+  <h3>快捷键</h3>
   <ul>
-    <li>远程攻击<b>必须有视线</b>：墙和重型货箱会挡住，高墙边缘可以探身射击。</li>
-    <li>目标贴着掩体时更难打中：半掩体 −20%，全掩体 −40%。</li>
-    <li>绕到侧面让掩体<b>失效</b>（侧袭）：不仅命中率不吃亏，暴击率还更高。</li>
-    <li>鼠标悬停敌人即可看到命中率与掩体等级。</li>
-  </ul>
-
-  <h3>敌人</h3>
-  <ul>
-    <li>敌人会巡逻、警戒、追击、找掩体、集火残血，残血时撤退——不会无脑直线冲。</li>
-    <li>红色半透明区域是敌人的<b>警戒范围</b>，走进去大概率挨打。</li>
-  </ul>
-
-  <h3>操作</h3>
-  <ul>
-    <li>桌面：左键选单位 / 点格子移动 / 点敌人攻击；右键或 <kbd>Esc</kbd> 取消。</li>
-    <li>键盘：<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 选单位，<kbd>Tab</kbd> 轮换，<kbd>A</kbd> 攻击，<kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd> 技能，<kbd>Z</kbd> 撤销，<kbd>Space</kbd> 结束回合，<kbd>G</kbd> 网格，<kbd>D</kbd> 调试。</li>
-    <li>手机：点选格子与目标，底部技能栏，攻击/技能需二次确认。</li>
+    <li><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 选人 · <kbd>Tab</kbd> 轮换 · <kbd>A</kbd> 攻击 · <kbd>Q</kbd><kbd>W</kbd> 技能 · <kbd>Z</kbd> 撤销</li>
+    <li><kbd>Space</kbd> 结束回合 · <kbd>H</kbd> 打开本帮助 · <kbd>S</kbd> 跳过动画 · <kbd>Esc</kbd>/右键 取消</li>
   </ul>
 </div>
 `;

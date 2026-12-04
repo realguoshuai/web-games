@@ -30,9 +30,14 @@
           <span id="hud-turn" class="chip">回合 1</span>
           <span id="hud-objective" class="chip chip--accent">目标</span>
         </div>
+        <div id="hud-guide" class="hud-guide" hidden>
+          <span id="hud-guide-text" class="hud-guide__text"></span>
+          <button id="hud-guide-close" class="hud-guide__close" type="button" title="关闭操作提示" aria-label="关闭操作提示">×</button>
+        </div>
         <div class="hud-top__right">
           <button id="btn-threat" class="icon-btn" type="button" title="敌人警戒范围">警戒</button>
           <button id="btn-undo" class="icon-btn" type="button" title="撤销移动 (Z)">撤销</button>
+          <button id="btn-help" class="icon-btn" type="button" title="玩法说明与图例 (H)">帮助</button>
           <button id="btn-pause" class="icon-btn" type="button" title="暂停 / 设置 (Esc)">暂停</button>
         </div>
       </header>

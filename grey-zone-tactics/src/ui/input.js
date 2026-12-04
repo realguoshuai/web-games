@@ -14,7 +14,7 @@
  * 本文件不直接改游戏状态，只发指令。
  */
 
-import { INPUT_MODE, REASON, TEAM, BATTLE_PHASE } from '../config.js';
+import { INPUT_MODE, REASON, TEAM, BATTLE_PHASE, TILE, OBJECTIVE } from '../config.js';
 import { idx } from '../game/grid.js';
 import { getSkill } from '../game/skills.js';
 import { getWeapon } from '../game/weapons.js';
@@ -375,7 +375,50 @@ export function createInput({ store, engine, renderer, effects, ui, hooks = {} }
     ui.refresh?.();
   }
 
-  /** 悬停相关的预览：路径 / 命中率 / 单位信息 */
+  /** 悬停地形描述（让玩家无需查表就能看懂沙袋/货箱/补给/迷雾） */
+  function describeCell(b, cell) {
+    if (!b || !cell) return null;
+    const col = String.fromCharCode(65 + cell.x);
+    const coord = `${col}${cell.y + 1}`;
+    const visible = renderer.isVisible?.(cell.x, cell.y) ?? true;
+    const explored = renderer.isExplored?.(cell.x, cell.y) ?? true;
+    if (!explored) {
+      return { coord, title: '视野盲区（迷雾）', desc: '尚未探索区域，派队员走近或绕开障碍即可照亮。' };
+    }
+    const smoke = b.smoke?.find((s) => s.x === cell.x && s.y === cell.y && s.turns > 0);
+    if (smoke) {
+      return { coord, title: `烟雾区（余 ${smoke.turns} 回合）`, desc: '阻挡视线，并为站立其中的单位提供半掩体（敌方命中 −20%）。' };
+    }
+    const supply = b.supply?.find((sp) => !sp.taken && sp.x === cell.x && sp.y === cell.y);
+    if (supply) {
+      return supply.kind === 'medkit'
+        ? { coord, title: '医疗补给箱', desc: '队员移动踩上去即可立即回复 4 点生命。' }
+        : { coord, title: '弹药补给箱', desc: '队员移动踩上去即可缩短全部技能冷却。' };
+    }
+    if (b.objective === OBJECTIVE.EXTRACT && b.extraction?.some((c) => c.x === cell.x && c.y === cell.y)) {
+      return { coord, title: '撤离区', desc: '所有存活队员全部站入此区域即可直接通关本层。' };
+    }
+    const tile = b.tiles[idx(cell.x, cell.y, b.w)];
+    if (tile === TILE.HALF_COVER) {
+      return { coord, title: '沙袋（半掩体）', desc: '不可通行、不挡视线；贴边站立时来自对面的敌方命中 −20%，可被手雷炸毁。' };
+    }
+    if (tile === TILE.FULL_COVER) {
+      return { coord, title: '重型货箱（全掩体）', desc: '不可通行且阻挡视线；贴边站立时敌方命中 −40%，站边角可探身射击。' };
+    }
+    if (tile === TILE.WALL) {
+      return { coord, title: '高墙（全掩体）', desc: '不可通行且阻挡视线；贴边站立时敌方命中 −40%。' };
+    }
+    if (tile === TILE.RUBBLE) {
+      return { coord, title: '碎石地面', desc: '可通行、不挡视线，但经过每格额外多消耗 0.5 AP。' };
+    }
+    return {
+      coord,
+      title: visible ? '开阔地面' : '已探索地面（当前无视线）',
+      desc: visible ? '无掩体保护；直走 1 AP，斜走 1.5 AP。' : '超出当前视野，无法看到此格内的敌人动向。',
+    };
+  }
+
+  /** 悬停相关的预览：路径 / 命中率 / 单位信息 / 地形说明 */
   function refreshHover() {
     const b = battle();
     if (!b) return;
@@ -387,6 +430,7 @@ export function createInput({ store, engine, renderer, effects, ui, hooks = {} }
     if (!hover) {
       ui.panels?.showHit?.(null);
       ui.panels?.showMove?.(null);
+      ui.panels?.showTerrain?.(null);
       ui.panels?.showUnit?.(sel);
       return;
     }
@@ -397,11 +441,14 @@ export function createInput({ store, engine, renderer, effects, ui, hooks = {} }
     if (unit && unit.team === TEAM.ENEMY && sel) {
       const pv = engine.previewAttack(sel.id, unit.id);
       ui.panels?.showHit?.(pv);
+      ui.panels?.showMove?.(null);
+      ui.panels?.showTerrain?.(null);
       renderer.setOverlay({ path: null });
       return;
     }
 
     ui.panels?.showHit?.(null);
+    ui.panels?.showTerrain?.(unit ? null : describeCell(b, hover));
 
     if (sel && t.inputMode === INPUT_MODE.UNIT_SELECTED && !unit) {
       const pv = engine.previewMove(sel.id, hover);
@@ -506,6 +553,10 @@ export function createInput({ store, engine, renderer, effects, ui, hooks = {} }
         hooks.onToggleSetting?.(key === 'g' ? 'showGrid' : 'showDebug');
         return;
       }
+      if (key === 'h' || key === '?') {
+        hooks.onHelp?.();
+        return;
+      }
       if (locked()) return;
 
       if (key === '1' || key === '2' || key === '3') {
@@ -567,6 +618,11 @@ export function createInput({ store, engine, renderer, effects, ui, hooks = {} }
     onHover,
     get pending() {
       return pending;
+    },
+    hasShootableTarget: () => {
+      const sel = selectedUnit();
+      if (!sel) return false;
+      return engine.listAttackTargets(sel.id).some((x) => x.ok);
     },
     isLocked: locked,
     cellIndex: (cell) => (battle() ? idx(cell.x, cell.y, battle().w) : -1),

@@ -1463,3 +1463,42 @@ test('B3-15', '预览一致性：getReach / previewMove / previewAttack 与底�
   assert.ok(checkedMoves > 2000, `移动预览检查太少：${checkedMoves}`);
   assert.ok(checkedAttacks > 100, `攻击预览检查太少：${checkedAttacks}`);
 });
+
+test('B3-16', '攻击目标列表校验 AP：行动点不足时 ok 为 false 且原因为 AP_NOT_ENOUGH', () => {
+  const store = createStore();
+  const engine = createEngine({ store });
+  engine.startRun({ seed: 777 });
+  const b = store.get().battle;
+  const sniper = b.units.find((u) => u.team === TEAM.PLAYER && u.weaponId === 'sniper');
+  const enemy = b.units.find((u) => u.team === TEAM.ENEMY);
+  assert.ok(sniper && enemy);
+
+  // 放在清晰开阔且射程合法的距离（距离 4，狙击射程 3~10），清出直线无障碍
+  store.mutate((s) => {
+    s.battle.tiles.fill(TILE.FLOOR);
+    const su = s.battle.units.find((x) => x.id === sniper.id);
+    const eu = s.battle.units.find((x) => x.id === enemy.id);
+    su.x = 1;
+    su.y = 1;
+    eu.x = 5;
+    eu.y = 1;
+    su.ap = 6; // 3 AP，足够狙击
+  }, 'testSetup');
+  store.bumpVersion('tiles');
+  store.bumpVersion('occupancy');
+
+  const okList = engine.listAttackTargets(sniper.id);
+  const hitOk = okList.find((x) => x.unitId === enemy.id);
+  assert.equal(hitOk.ok, true, '3 AP 时狙击手应可攻击射程内可见敌人');
+
+  // 降到 1 AP（半格单位 2），不足狙击 3 AP
+  store.mutate((s) => {
+    const su = s.battle.units.find((x) => x.id === sniper.id);
+    su.ap = 2;
+  }, 'lowAp');
+
+  const lowList = engine.listAttackTargets(sniper.id);
+  const hitLow = lowList.find((x) => x.unitId === enemy.id);
+  assert.equal(hitLow.ok, false, 'AP 不足时目标列表不应标记 ok=true（防亮红准星误导）');
+  assert.equal(hitLow.reason, REASON.AP_NOT_ENOUGH);
+});

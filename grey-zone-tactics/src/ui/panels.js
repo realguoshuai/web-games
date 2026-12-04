@@ -16,6 +16,7 @@ export function createPanels({ store }) {
   let lastUnitId = null;
   let lastHitKey = '';
   let lastMoveKey = '';
+  let lastTerrainKey = '';
 
   function clear() {
     el.textContent = '';
@@ -133,8 +134,10 @@ export function createPanels({ store }) {
 
     el.append(placeholder('hit'));
     el.append(placeholder('move'));
+    el.append(placeholder('terrain'));
     lastHitKey = '';
     lastMoveKey = '';
+    lastTerrainKey = '';
   }
 
   function placeholder(key) {
@@ -210,5 +213,24 @@ export function createPanels({ store }) {
     }
   }
 
-  return { showUnit, showHit, showMove, clear };
+  /**
+   * 地形说明（悬停格子时显示）。
+   * @param {{coord:string,title:string,desc:string}|null} info
+   */
+  function showTerrain(info) {
+    const box = slot('terrain');
+    if (!box) return;
+    const key = info ? `${info.coord}|${info.title}|${info.desc}` : '';
+    if (key === lastTerrainKey) return;
+    lastTerrainKey = key;
+
+    box.textContent = '';
+    if (!info) return;
+
+    box.append(section(`格位 ${info.coord}`));
+    box.append(line(info.title, 'panel__strong'));
+    box.append(line(info.desc, 'panel__dim'));
+  }
+
+  return { showUnit, showHit, showMove, showTerrain, clear };
 }

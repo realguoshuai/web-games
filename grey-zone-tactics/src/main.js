@@ -150,6 +150,7 @@ function boot() {
       [APP_PHASE.BATTLE]: {
         to: {
           openSettings: APP_PHASE.SETTINGS,
+          openTutorial: 'tutorial',
           cleared: APP_PHASE.REWARD,
           gameOver: APP_PHASE.GAMEOVER,
         },
@@ -312,9 +313,14 @@ function boot() {
       undo: () => input.undo(),
       confirm: () => input.confirm(),
       cancel: () => input.cancel(),
+      hasShootableTarget: () => input.hasShootableTarget(),
       isLocked: () => input.isLocked(),
     },
     hooks: {
+      onHelp: () => {
+        audio.play('ui');
+        fsm.send('openTutorial');
+      },
       onPause: () => fsm.send('openSettings'),
       onToggleSetting: (key) => toggleSetting(key),
     },
@@ -337,6 +343,10 @@ function boot() {
       onEscapeInMenu: () => {
         if (fsm.is(APP_PHASE.SETTINGS)) fsm.send('back');
         else if (fsm.state === 'tutorial') fsm.send('close');
+      },
+      onHelp: () => {
+        audio.play('ui');
+        fsm.send('openTutorial');
       },
       onPause: () => fsm.send('openSettings'),
       onToggleSetting: (key) => toggleSetting(key),

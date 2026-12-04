@@ -394,6 +394,16 @@ assert.equal(fsm.state, 'battle', '点继续游戏应进入战斗');
 assert.equal(store.get().battle.turn, turnSaved, '续档后回合数应与存档一致');
 assert.equal(store.get().settings.animSpeed, 2, '续档后玩家设置应保持');
 
+/* ---------------- 战斗内引导提示、攻击 AP 标注与帮助弹窗 ---------------- */
+
+assert.equal(elements.get('hud-guide').hidden, false, '开局后应显示顶部动态操作提示条');
+assert.ok(elements.get('hud-guide-text').textContent.length > 5, '动态操作提示条应有非空引导文案');
+assert.ok(elements.get('btn-attack').textContent.includes('AP'), '攻击按钮应标注 AP 消耗');
+elements.get('btn-help').dispatch('click');
+assert.equal(fsm.state, 'tutorial', '战斗中点帮助应打开玩法说明与图例');
+elements.get('btn-tutorial-close').dispatch('click');
+assert.equal(fsm.state, 'battle', '关闭帮助应无损返回战斗');
+
 /* ---------------- 暂停 / 返回 / 放弃 ---------------- */
 
 elements.get('btn-pause').dispatch('click');

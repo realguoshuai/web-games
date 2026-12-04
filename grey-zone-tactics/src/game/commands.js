@@ -689,17 +689,23 @@ export function createEngine({ store, enemyRunner = null }) {
     return { ok: true, skill, cells };
   }
 
-  /** 全部可攻击目标及其命中率（UI 高亮用） */
+  /** 全部可攻击目标及其命中率（UI 高亮用；同时校验 AP 是否足够开火） */
   function listAttackTargets(unitId) {
     const b = ctx.battle;
     const unit = b && findUnit(b, unitId);
     if (!unit || !unit.alive) return [];
     rebuildEnv();
+    const weapon = getWeapon(unit.weaponId);
+    const hasAp = unit.ap >= weapon.apCost;
     const out = [];
     for (const u of b.units) {
       if (!u.alive || u.team === unit.team) continue;
       const info = computeHit(ctx, unit, u, {});
-      out.push({ unitId: u.id, ...info });
+      if (info.ok && !hasAp) {
+        out.push({ unitId: u.id, ...info, ok: false, reason: REASON.AP_NOT_ENOUGH, apCost: weapon.apCost });
+      } else {
+        out.push({ unitId: u.id, ...info, apCost: weapon.apCost });
+      }
     }
     return out;
   }

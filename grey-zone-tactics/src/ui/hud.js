@@ -26,13 +26,34 @@ export function createHud({ store, input, hooks = {} }) {
   const btnAttack = $('btn-attack');
   const btnEndTurn = $('btn-endturn');
   const btnUndo = $('btn-undo');
+  const btnHelp = $('btn-help');
   const btnPause = $('btn-pause');
   const btnThreat = $('btn-threat');
+  const guideEl = $('hud-guide');
+  const guideText = $('hud-guide-text');
+  const guideClose = $('hud-guide-close');
   const confirmBar = $('confirm-bar');
   const confirmText = $('confirm-text');
 
+  /** 本会话内是否被玩家主动关闭了顶部提示条 */
+  let guideDismissed = false;
+
   function battle() {
     return store.get().battle;
+  }
+
+  /** 判断单位本回合是否还能开火或释放至少一个就绪技能 */
+  function canUnitActMeaningfully(u) {
+    if (!u || !u.alive) return false;
+    const weapon = getWeapon(u.weaponId);
+    if (u.ap >= weapon.apCost) return true;
+    return u.skills.some((entry) => entry.cd === 0 && u.ap >= getSkill(entry.id).apCost);
+  }
+
+  /** 判断单位是否还能走至少 1 格或开火/放技能 */
+  function canUnitDoAnything(u) {
+    if (!u || !u.alive) return false;
+    return u.ap >= 2 || canUnitActMeaningfully(u);
   }
 
   function objectiveText(b) {
@@ -57,12 +78,17 @@ export function createHud({ store, input, hooks = {} }) {
     const t = store.getTransient();
     elRoster.textContent = '';
     const players = b.units.filter((u) => u.team === TEAM.PLAYER);
+    const sel = players.find((u) => u.id === t.selectedUnitId && u.alive) ?? null;
+    const selCannotAct = Boolean(sel && !canUnitActMeaningfully(sel));
+
     players.forEach((u, i) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `roster__card${u.alive ? '' : ' roster__card--dead'}`;
+      const isSelected = t.selectedUnitId === u.id;
+      const shouldNudge = selCannotAct && !isSelected && canUnitActMeaningfully(u);
+      btn.className = `roster__card${u.alive ? '' : ' roster__card--dead'}${shouldNudge ? ' roster__card--ready' : ''}`;
       btn.disabled = !u.alive;
-      btn.setAttribute('aria-selected', String(t.selectedUnitId === u.id));
+      btn.setAttribute('aria-selected', String(isSelected));
       btn.dataset.unitId = String(u.id);
 
       const name = document.createElement('span');
@@ -143,12 +169,70 @@ export function createHud({ store, input, hooks = {} }) {
   function renderButtons(b) {
     const t = store.getTransient();
     const locked = input.isLocked();
-    const sel = b.units.find((u) => u.id === t.selectedUnitId && u.alive);
+    const players = b.units.filter((u) => u.alive && u.team === TEAM.PLAYER);
+    const sel = players.find((u) => u.id === t.selectedUnitId) ?? null;
+    const weapon = sel ? getWeapon(sel.weaponId) : null;
+    const canAttack = Boolean(sel && weapon && sel.ap >= weapon.apCost);
+    const anyUnitCanAct = players.some((u) => canUnitDoAnything(u));
 
     btnEndTurn.disabled = locked || t.battlePhase !== BATTLE_PHASE.PLAYER_INPUT;
+    btnEndTurn.classList.toggle('btn--pulse', !btnEndTurn.disabled && !anyUnitCanAct);
+
     btnUndo.disabled = locked || !t.undoMove;
-    btnAttack.disabled = locked || !sel;
+
+    btnAttack.textContent = weapon ? `攻击 (${apText(weapon.apCost)} AP)` : '攻击';
+    btnAttack.disabled = locked || !canAttack;
+    btnAttack.setAttribute('aria-pressed', String(t.inputMode === INPUT_MODE.TARGET_ATTACK));
+
     btnThreat.setAttribute('aria-pressed', String(store.get().settings.showThreat));
+  }
+
+  function renderGuide(b) {
+    if (!guideEl || !guideText) return;
+    if (guideDismissed) {
+      guideEl.hidden = true;
+      return;
+    }
+    const t = store.getTransient();
+    const players = b.units.filter((u) => u.alive && u.team === TEAM.PLAYER);
+    const sel = players.find((u) => u.id === t.selectedUnitId) ?? null;
+    let msg = '';
+
+    if (t.battlePhase !== BATTLE_PHASE.PLAYER_INPUT || t.animLock) {
+      msg = '敌方回合 / 动作回放中… 按 S 可跳过动画';
+    } else if (t.inputMode === INPUT_MODE.TARGET_SKILL && t.pendingSkillId) {
+      const sk = getSkill(t.pendingSkillId);
+      const targetTip =
+        sk.target === 'enemy' ? '点击敌人' : sk.target === 'ally' ? '点击友军或自身' : '点击目标地面格';
+      msg = `技能瞄准【${sk.name}】：${targetTip}释放 · 右键或 Esc 取消`;
+    } else if (t.inputMode === INPUT_MODE.TARGET_ATTACK) {
+      msg = '射击瞄准：点击红框敌人开火 · 右键或 Esc 取消';
+    } else if (sel) {
+      const weapon = getWeapon(sel.weaponId);
+      const othersReady = players.filter((u) => u.id !== sel.id && canUnitActMeaningfully(u));
+      if (!canUnitActMeaningfully(sel)) {
+        if (othersReady.length > 0) {
+          const next = othersReady[0];
+          const idxNum = b.units.filter((u) => u.team === TEAM.PLAYER).findIndex((u) => u.id === next.id) + 1;
+          msg = `${sel.name} 行动点不足开火 → 点左下角切换【${idxNum} ${next.name}】（剩余 ${apText(next.ap)} AP）`;
+        } else {
+          msg = '全队行动点已用尽 → 点右下角「结束回合」（或按空格）';
+        }
+      } else if (input.hasShootableTarget?.()) {
+        const suffix = othersReady.length > 0 ? ` · 另有 ${othersReady.length} 名队友可行动` : '';
+        msg = `点蓝虚线格移动，或直接点红框敌人开火（${apText(weapon.apCost)} AP）${suffix}`;
+      } else {
+        const suffix = othersReady.length > 0 ? ` · 左下角可切换 ${othersReady.length} 名队友` : '';
+        msg = `点蓝虚线格贴近沙袋/货箱掩体移动（当前余 ${apText(sel.ap)} AP）${suffix}`;
+      }
+    }
+
+    if (!msg) {
+      guideEl.hidden = true;
+      return;
+    }
+    guideText.textContent = msg;
+    guideEl.hidden = false;
   }
 
   function refresh() {
@@ -162,6 +246,7 @@ export function createHud({ store, input, hooks = {} }) {
     renderRoster(b);
     renderSkills(b);
     renderButtons(b);
+    renderGuide(b);
   }
 
   /** 确认条（触摸端二次确认） */
@@ -180,8 +265,13 @@ export function createHud({ store, input, hooks = {} }) {
   btnAttack.addEventListener('click', () => input.startAttackMode());
   btnEndTurn.addEventListener('click', () => input.endTurn());
   btnUndo.addEventListener('click', () => input.undo());
+  btnHelp?.addEventListener('click', () => hooks.onHelp?.());
   btnPause.addEventListener('click', () => hooks.onPause?.());
   btnThreat.addEventListener('click', () => hooks.onToggleSetting?.('showThreat'));
+  guideClose?.addEventListener('click', () => {
+    guideDismissed = true;
+    if (guideEl) guideEl.hidden = true;
+  });
   $('confirm-yes').addEventListener('click', () => input.confirm());
   $('confirm-no').addEventListener('click', () => input.cancel());
 
