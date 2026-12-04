@@ -27,7 +27,12 @@ web-games/
 │   ├── ASSETS.md             #   素材清单与授权
 │   └── EXTERNAL_MAPS.md      #   外来地图来源与接入说明
 ├── immortal-market/          # 修仙坊市（等距单图）→ 详见其 README.md
-├── mortal-cultivator/        # 凡人修仙录 · 实时版（index.html + game.js + style.css）
+├── mortal-cultivator/        # 凡人修仙录 · 实时版（原生 ES Modules + 新国风暗夜水墨美术）
+│   ├── index.html
+│   ├── css/style.css
+│   ├── assets/               #   三修士立绘 / 六山海经妖兽与妖皇 / 四法宝图标 / 水墨封面（~197 KB）
+│   ├── src/{core,game,ui}/   #   纯逻辑割草引擎 / 存档 / 合成音效 / 水墨渲染 / 玄金 HUD
+│   └── tests/selftest.mjs    #   Node 无头核心自测
 ├── mortal-quest/             # 凡人问道录（文字版）→ 详见其 README.md
 ├── grey-zone-tactics/        # 灰区战术（回合制战术 Roguelike，原生 ES Modules）
 │   ├── index.html
@@ -69,10 +74,9 @@ web-games/
 
 ### 凡人修仙录 · 实时版 · `mortal-cultivator/`
 
-`index.html` + `game.js` + `style.css` 三文件。剑/刀/雷三位修士任选，实时走位斩妖兽，
-境界由炼气至化神，每次突破三选一构筑流派。
+新国风暗夜水墨仙侠割草动作 Roguelite（原生 ES Modules，零依赖）。剑/雷/刀三修任选，御四大法宝（太虚飞剑 / 紫霄神雷 / 赤焰斩月 / 八卦护灵阵）自动斩尽山海经妖潮，吸取翡翠灵珠升级三选一构筑，突破五境力战镇渊妖皇，战后灵石回洞府永久铸炼经脉。
 
-> 操作：WASD / 方向键移动，J / 空格发飞剑；手机端左半屏拖动 = 浮动摇杆，右半屏点按 = 出剑。
+> 操作：WASD / 方向键走位，Shift 冲遁无敌闪避，默认自动御宝（可切手动按 J / 空格）；手机端左半屏浮动摇杆，右下冲遁钮。
 
 ### 凡人问道录 · `mortal-quest/`
 
