@@ -28,8 +28,7 @@ web-games/
 ├── immortal-market/          # 修仙坊市（等距单图）→ 详见其 README.md
 ├── mortal-cultivator/        # 凡人修仙录 · 实时版（index.html + game.js + style.css）
 ├── mortal-quest/             # 凡人问道录（文字版）→ 详见其 README.md
-├── DEV_NOTES.md              # 开发笔记：踩坑记录 & 后续计划
-└── ASSETS_Meowa_Prompts.md   # 素材生成提示词
+└── LICENSE                   # 开源协议
 ```
 
 ## 各游戏要点
@@ -101,4 +100,3 @@ python -m http.server 8080
   不升版本号会吃到旧代码最长 10 分钟。
 - 改完先 `node --check <改动的 js>` 自检，再**显式列出路径** `git add <清单>` 提交（不要 `git add .`）。
 - 推送到 `main` 后约 30~45 秒构建完成；用 `git ls-remote origin main` 核对远端 HEAD 确认已生效。
-- 踩坑记录、应急恢复命令与后续计划见 `DEV_NOTES.md`。
